@@ -37,7 +37,7 @@ function sanitize(d) {
   for (const it of d.items) {
     if (!it || !TYPES[it.type] || !Number.isFinite(+it.id)) return null;
     const o = { id: +it.id, type: it.type, x: Math.max(70, Math.min(830, +it.x || 450)), y: Math.max(60, Math.min(450, +it.y || 200)), flip: !!it.flip, ref: String(it.ref || '').slice(0, 12) };
-    if (['battery', 'resistor', 'lamp', 'pot', 'zener', 'capacitor', 'inductor', 'gen', 'opamp', 'gate', 'dff', 'motor'].includes(it.type)) o.value = Math.max(0.01, Math.min(1e7, +it.value || TYPES[it.type].defaults.value));
+    if (['battery', 'resistor', 'lamp', 'pot', 'zener', 'capacitor', 'inductor', 'gen', 'opamp', 'gate', 'dff', 'motor', 'relay'].includes(it.type)) o.value = Math.max(0.01, Math.min(1e7, +it.value || TYPES[it.type].defaults.value));
     if (it.type === 'battery') o.rint = Math.max(0.01, Math.min(1000, Number.isFinite(+it.rint) && it.rint !== null ? +it.rint : 0.2));
     if (it.type === 'pot') o.pos = Math.max(0, Math.min(1, Number.isFinite(+it.pos) ? +it.pos : 0.5));
     if (it.type === 'ldr') o.light = Math.max(0, Math.min(1, Number.isFinite(+it.light) ? +it.light : 0.5));
@@ -48,7 +48,7 @@ function sanitize(d) {
     }
     if (it.type === 'ntc') o.temp = Math.max(-40, Math.min(150, Number.isFinite(+it.temp) ? +it.temp : 25));
     if (it.type === 'gate') o.kind = S.GATE_KINDS[it.kind] ? it.kind : 'nand';
-    if (it.type === 'led') o.color = LED_COLORS[it.color] ? it.color : 'red';
+    if (it.type === 'led' || it.type === 'seg7' || it.type === 'bar') o.color = LED_COLORS[it.color] ? it.color : 'red';
     if (it.type === 'switch') o.on = !!it.on;
     items.push(o);
   }
@@ -70,8 +70,13 @@ const LAYOUT = {
   timer555: [[0, -30, 0], [0, 30, 2], [-50, -14, -1], [-50, 14, -1], [50, 14, 1], [50, -14, 1]],
   gate: [[-50, -14, -1], [-50, 14, -1], [50, 0, 1]],
   dff: [[-50, -14, -1], [-50, 14, -1], [50, -14, 1], [50, 14, 1]],
+  bar: [[-50, 36, -1], [-50, 12, -1], [-50, -12, -1], [-50, -36, -1], [50, 36, 1], [50, 12, 1], [50, -12, 1], [50, -36, 1], [0, 62, 2]],
+  seg7: [[-50, -36, -1], [-50, -12, -1], [-50, 12, -1], [-50, 36, -1], [50, -36, 1], [50, -12, 1], [50, 12, 1], [50, 36, 1]],
+  relay: [[-50, -14, -1], [-50, 14, -1], [50, 0, 1], [50, -28, 1], [50, 28, 1]],
 };
-const MIRRORED = ['npn', 'nmos', 'opamp', 'timer555', 'gate', 'dff'];
+const SEG_PATHS = ['M-10-26H10', 'M13-23V-3', 'M13 3V23', 'M-10 26H10', 'M-13 3V23', 'M-13-23V-3', 'M-10 0H10'];
+const BAR_CELL = (k) => ({ y: 41 - k * 11, hex: k >= 7 ? '#ff4d5e' : k >= 5 ? '#ffd166' : '#4bd49a' });
+const MIRRORED = ['npn', 'nmos', 'opamp', 'timer555', 'gate', 'dff', 'relay', 'seg7', 'bar'];
 const hiddenPin = (it, i) => it.type === 'gate' && it.kind === 'not' && i === 1; // у вентиля НЕ один вход
 function pinPos(it, i) {
   const L = LAYOUT[it.type];
@@ -128,7 +133,7 @@ function toSvg(e) {
   const m = svg.getScreenCTM();
   return m ? pt.matrixTransform(m.inverse()) : { x: 0, y: 0 };
 }
-function hitPin(p, r = 13) {
+function hitPin(p, r = ui.touch ? 26 : 13) {
   let best = null, bd = r;
   for (const it of state.items) for (let i = 0; i < pinCount(it); i++) {
     if (hiddenPin(it, i)) continue;
@@ -401,6 +406,7 @@ function renderProps() {
     box.appendChild(gs);
   }
   if (it.type === 'gate' || it.type === 'dff') numField('Питание логики, В', 3, 15, 1, 'value');
+  if (it.type === 'relay') numField('Рабочее напряжение катушки, В', 3, 24, 1, 'value');
   if (it.type === 'zener') numField('Напряжение стабилизации, В', 2, 30, 0.1, 'value');
   if (it.type === 'ldr') sliderField('Освещённость', 0, 100, 1, 'light', 100, '%');
   if (it.type === 'ntc') sliderField('Температура', -20, 100, 1, 'temp', 1, '°C');
@@ -414,7 +420,7 @@ function renderProps() {
   }
   if (it.type === 'lamp') numField('Сопротивление нити, Ω', 5, 10000, 5, 'value');
   if (it.type === 'motor') numField('Рабочее напряжение, В', 3, 24, 1, 'value');
-  if (it.type === 'led') {
+  if (it.type === 'led' || it.type === 'seg7') {
     const l = document.createElement('label'); l.textContent = 'Цвет'; box.appendChild(l);
     const sel = document.createElement('select');
     sel.innerHTML = Object.entries(LED_COLORS).map(([k, c]) => `<option value="${k}"${k === it.color ? ' selected' : ''}>${c.name} (${c.vf} В)</option>`).join('');
@@ -480,11 +486,11 @@ function symbol(it, c) {
       break;
     case 'ldr': {
       const l = it.light === undefined ? 0.5 : it.light;
-      s = lead('M-50 0H-26M26 0H50') + `<rect x="-26" y="-10" width="52" height="20" rx="2" fill="none" stroke="${col}" stroke-width="3"/><path d="M-30-24L-14-12M-18-26L-2-14" stroke="#ffd166" stroke-width="2.5" stroke-linecap="round" opacity="${0.3 + 0.7 * l}"/>`;
+      s = lead('M-50 0H-26M26 0H50') + `<rect x="-26" y="-10" width="52" height="20" rx="2" fill="none" stroke="${col}" stroke-width="3"/>${window.Real ? Real.sunSvg(l, -32, -28) : ''}`;
       break;
     }
     case 'ntc':
-      s = lead('M-50 0H-26M26 0H50') + `<rect x="-26" y="-10" width="52" height="20" rx="2" fill="none" stroke="${col}" stroke-width="3"/><path d="M-30 20L-14 20L14-20L30-20" stroke="#ff9aa5" stroke-width="2.5" fill="none" transform="translate(0 0) scale(.8)"/><text x="0" y="-16" fill="#ff9aa5" font-size="11" text-anchor="middle">t°</text>`;
+      s = lead('M-50 0H-26M26 0H50') + `<rect x="-26" y="-10" width="52" height="20" rx="2" fill="none" stroke="${col}" stroke-width="3"/><path d="M-30 20L-14 20L14-20L30-20" stroke="#ff9aa5" stroke-width="2.5" fill="none" transform="translate(0 0) scale(.8)"/><text x="0" y="-16" fill="#ff9aa5" font-size="11" text-anchor="middle">t°</text>${window.Real ? Real.tempMark(Number.isFinite(it.temp) ? it.temp : 25, 36, -24) : ''}`;
       break;
     case 'voltmeter':
       s = lead('M-50 0H-17M17 0H50') + `<circle r="17" fill="#0f2a1f" stroke="${col}" stroke-width="3"/><text y="6" fill="#7fe3b8" font-size="18" font-weight="700" text-anchor="middle">V</text>`;
@@ -542,6 +548,25 @@ function symbol(it, c) {
         `<text x="1" y="7" fill="${hi ? '#7fe3b8' : '#dbe8f6'}" font-size="20" font-weight="700" text-anchor="middle">${sym}</text>`;
       break;
     }
+    case 'bar': {
+      const sg = (c && c.segs) || [];
+      s = lead('M-50 36H-30M-50 12H-30M-50-12H-30M-50-36H-30M50 36H30M50 12H30M50-12H30M50-36H30M0 62V46') + `<rect x="-30" y="-46" width="60" height="92" rx="6" fill="#0d1520" stroke="${col}" stroke-width="3"/>` +
+        Array.from({ length: 8 }, (_, k) => { const q = BAR_CELL(k); return `<rect x="-22" y="${q.y - 4}" width="44" height="8" rx="2" fill="${sg[k] ? q.hex : '#26364b'}"/>` + (sg[k] ? `<rect x="-24" y="${q.y - 6}" width="48" height="12" rx="3" fill="${q.hex}" opacity=".25"/>` : ''); }).join('');
+      break;
+    }
+    case 'seg7': {
+      const hex = (LED_COLORS[it.color] || LED_COLORS.red).hex, sg = (c && c.segs) || [];
+      s = lead('M-50-36H-30M-50-12H-30M-50 12H-30M-50 36H-30M50-36H30M50-12H30M50 12H30M50 36H30') + `<rect x="-30" y="-46" width="60" height="92" rx="6" fill="#0d1520" stroke="${col}" stroke-width="3"/>` +
+        SEG_PATHS.map((d, k) => (sg[k] ? `<path d="${d}" stroke="${hex}" stroke-width="11" stroke-linecap="round" fill="none" opacity=".3"/>` : '') + `<path d="${d}" stroke="${sg[k] ? hex : '#26364b'}" stroke-width="5" stroke-linecap="round" fill="none"/>`).join('');
+      break;
+    }
+    case 'relay': {
+      const on = !!(c && c.on);
+      s = lead('M-50-14H-26M-50 14H-26M50 0H30M50-28H30M50 28H30') + `<rect x="-26" y="-22" width="22" height="44" rx="3" fill="#14263c" stroke="${on ? '#ffd166' : col}" stroke-width="3"/>` +
+        `<path d="M-15-22V-14M-15 22V14" stroke="${col}" stroke-width="2"/><path d="M-4 0H8" stroke="${col}" stroke-width="1.5" stroke-dasharray="3 3"/>` +
+        `<path d="M30 0H10L${on ? '30-26' : '30 26'}" fill="none" stroke="${on ? '#ffd166' : col}" stroke-width="3" stroke-linecap="round"/><circle cx="30" cy="-28" r="2.5" fill="${col}"/><circle cx="30" cy="28" r="2.5" fill="${col}"/>`;
+      break;
+    }
     case 'dff': {
       const hi = c && c.q;
       s = lead('M-50-14H-26M-50 14H-26M26-14H50M26 14H50') + `<rect x="-26" y="-26" width="52" height="52" rx="5" fill="#14263c" stroke="${hi ? '#4bd49a' : col}" stroke-width="3"/>` +
@@ -579,6 +604,9 @@ function itemInfo(it, c) {
     case 'timer555': return !c.active ? 'нет питания' : `выход ${c.on ? 'высокий' : 'низкий'}`;
     case 'gate': return `${S.GATE_KINDS[it.kind || 'nand']} · Y = ${c.q ? 1 : 0}`;
     case 'dff': return `Q = ${c.q ? 1 : 0}`;
+    case 'bar': return `горит ${c.level || 0} из 8`;
+    case 'seg7': return c.digit !== null && c.digit !== undefined ? `цифра ${c.digit}` : c.on ? 'сегменты горят' : 'не горит';
+    case 'relay': return c.on ? 'включено (NO замкнут)' : 'выключено (NC замкнут)';
     case 'nmos': return c.on ? `открыт, Uзи ${c.vgs.toFixed(1)} В` : `закрыт, Uзи ${c.vgs.toFixed(1)} В`;
     default: return live ? '' : '';
   }
@@ -647,7 +675,7 @@ function draw() {
       if (hiddenPin(it, i)) continue;
       const p = pinPos(it, i), isP = ui.pending && ui.pending.id === it.id && ui.pending.pin === i, isW = ui.wiring && ui.wiring.from.id === it.id && ui.wiring.from.pin === i;
       o += `<circle cx="${p.x}" cy="${p.y}" r="7" fill="${isP || isW ? '#ffd166' : '#55c8ff'}" stroke="#e8f4ff" stroke-width="2"/>`;
-      if (['opamp', 'gate', 'dff', 'timer555'].includes(it.type) && (p.dir === -1 || p.dir === 1)) o += `<text x="${p.x + (p.dir === -1 ? -11 : 11)}" y="${p.y + 4}" text-anchor="${p.dir === -1 ? 'end' : 'start'}" fill="#dbe8f6" font-size="10">${TYPES[it.type].pins[i]}</text>`;
+      if (['opamp', 'gate', 'dff', 'timer555', 'relay', 'seg7', 'bar'].includes(it.type) && (p.dir === -1 || p.dir === 1)) o += `<text x="${p.x + (p.dir === -1 ? -11 : 11)}" y="${p.y + 4}" text-anchor="${p.dir === -1 ? 'end' : 'start'}" fill="#dbe8f6" font-size="10">${TYPES[it.type].pins[i]}</text>`;
       else if (it.type !== 'ground') o += p.dir === 0 || p.dir === 2
         ? `<text x="${p.x + 11}" y="${p.y + 4}" fill="#dbe8f6" font-size="10">${TYPES[it.type].pins[i]}</text>`
         : `<text x="${p.x}" y="${p.y - 12}" text-anchor="middle" fill="#dbe8f6" font-size="10">${TYPES[it.type].pins[i]}</text>`;
@@ -695,13 +723,18 @@ function viewComp(it) {
 }
 // эффекты: искры, взрыв, дым (кадры считаются от времени, разметку перерисовывает draw())
 const rnd = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-const fanAngle = new Map(); let lastFx = 0;
+const relayState = new Map(), fanAngle = new Map(); let lastFx = 0;
 function animateFx(now) {
   const dtf = Math.min(0.1, (now - (lastFx || now)) / 1000); lastFx = now;
   svg.querySelectorAll('.fan-rot').forEach((g) => {
     const id = g.dataset.id, sp = +g.dataset.speed || 0;
     const a = ((fanAngle.get(id) || 0) + sp * 900 * dtf) % 360; // 100% = 2.5 об/с
     fanAngle.set(id, a); g.setAttribute('transform', `rotate(${a.toFixed(1)})`);
+  });
+  svg.querySelectorAll('.fx-ray').forEach((r) => { r.setAttribute('opacity', ((+r.dataset.o) * (0.75 + 0.25 * Math.sin(now / 350 + (+r.dataset.k) * 0.8))).toFixed(2)); });
+  svg.querySelectorAll('.fx-flame').forEach((f) => {
+    const k = +f.dataset.k, fl = 1 + 0.12 * Math.sin(now / 110) + 0.07 * Math.sin(now / 47);
+    f.setAttribute('transform', `translate(${f.dataset.x} ${f.dataset.y}) scale(${(k * (1 - (fl - 1) * 0.5)).toFixed(3)} ${(k * fl).toFixed(3)})`);
   });
   svg.querySelectorAll('.fx-wave').forEach((w) => {
     const ph = ((now / 400) + (+w.dataset.k) * 0.33) % 1; w.setAttribute('opacity', (1 - ph * 0.8).toFixed(2));
@@ -751,6 +784,7 @@ const t0 = performance.now();
       const v = viewComp(it); if (!v) continue;
       if (it.type === 'buzzer' && v.sound > 0.2 && !c.burnt) buzz = 1;
       if (it.type === 'motor') motor = Math.max(motor, Math.abs(v.speed || 0));
+      if (it.type === 'relay') { const was = relayState.get(it.id); if (was !== undefined && was !== !!c.on) Sound.click(); relayState.set(it.id, !!c.on); }
     }
     Sound.update({ buzz, motor, short: !!(report.level === 'error' && /Короткое/.test(report.msg || '')) });
   }
@@ -762,6 +796,7 @@ function requestDraw() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; 
 // ---------- мышь ----------
 svg.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
+  ui.touch = e.pointerType === 'touch' || e.pointerType === 'pen';
   const p = toSvg(e);
   ui.mouse = p;
   try { svg.setPointerCapture(e.pointerId); } catch (err) { /* не критично */ }
@@ -823,6 +858,61 @@ svg.addEventListener('pointerup', (e) => {
   }
 });
 svg.addEventListener('pointercancel', () => { ui.drag = null; ui.wiring = null; draw(); });
+
+// ---- масштаб и перемещение поля (щипок двумя пальцами, Ctrl+колесо, кнопки + − ⌂) ----
+const VB = { W: 900, H: 520 };
+const zoom = { x: 0, y: 0, w: VB.W, h: VB.H };
+function applyZoom() {
+  zoom.w = Math.min(VB.W, Math.max(VB.W / 4, zoom.w)); zoom.h = zoom.w * VB.H / VB.W;
+  zoom.x = Math.min(VB.W - zoom.w, Math.max(0, zoom.x)); zoom.y = Math.min(VB.H - zoom.h, Math.max(0, zoom.y));
+  svg.setAttribute('viewBox', `${zoom.x.toFixed(1)} ${zoom.y.toFixed(1)} ${zoom.w.toFixed(1)} ${zoom.h.toFixed(1)}`);
+  const z = $('zoomReset'); if (z) z.style.visibility = zoom.w < VB.W - 0.5 ? 'visible' : 'hidden';
+}
+function zoomAt(cx, cy, k) { // (cx,cy) — точка в координатах поля, остаётся на месте; k>1 — приблизить
+  const nw = Math.min(VB.W, Math.max(VB.W / 4, zoom.w / k)), r = nw / zoom.w;
+  zoom.x = cx - (cx - zoom.x) * r; zoom.y = cy - (cy - zoom.y) * r; zoom.w = nw; zoom.h = nw * VB.H / VB.W; applyZoom();
+}
+const touches = new Map(); let pinch = null;
+svg.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch') return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size === 2) { // второй палец: отменяем начатое перетаскивание и начинаем щипок
+    ui.drag = null; ui.wiring = null;
+    const [a, b] = [...touches.values()];
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+    draw();
+  }
+  if (touches.size >= 2) e.stopImmediatePropagation();
+}, true);
+svg.addEventListener('pointermove', (e) => {
+  if (!touches.has(e.pointerId)) return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && touches.size >= 2) {
+    const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const rect = svg.getBoundingClientRect(), sc = zoom.w / rect.width;
+    zoom.x -= (mx - pinch.mx) * sc; zoom.y -= (my - pinch.my) * sc; // перемещение
+    if (d > 0 && pinch.d > 0) { const c = toSvg({ clientX: mx, clientY: my }); zoomAt(c.x, c.y, d / pinch.d); } else applyZoom();
+    pinch.d = d; pinch.mx = mx; pinch.my = my;
+    e.stopImmediatePropagation();
+  }
+}, true);
+['pointerup', 'pointercancel'].forEach((ev) => svg.addEventListener(ev, (e) => {
+  if (!touches.has(e.pointerId)) return;
+  const was = touches.size; touches.delete(e.pointerId);
+  if (was >= 2) { if (touches.size < 2) pinch = null; e.stopImmediatePropagation(); }
+}, true));
+svg.addEventListener('wheel', (e) => {
+  if (!e.ctrlKey) return;
+  e.preventDefault(); const c = toSvg(e); zoomAt(c.x, c.y, e.deltaY < 0 ? 1.15 : 1 / 1.15);
+}, { passive: false });
+(function () {
+  const c = () => ({ x: zoom.x + zoom.w / 2, y: zoom.y + zoom.h / 2 });
+  $('zoomIn').onclick = () => { const m = c(); zoomAt(m.x, m.y, 1.4); };
+  $('zoomOut').onclick = () => { const m = c(); zoomAt(m.x, m.y, 1 / 1.4); };
+  $('zoomReset').onclick = () => { zoom.x = 0; zoom.y = 0; zoom.w = VB.W; applyZoom(); };
+  applyZoom();
+})();
+
 svg.addEventListener('pointerleave', () => { ui.mouse = null; });
 
 window.addEventListener('keydown', (e) => {
@@ -884,6 +974,7 @@ const EX = {
   parallel() { const b = makeItem('battery', 200, 260), l1 = makeItem('lamp', 560, 140), l2 = makeItem('lamp', 560, 380); return [[b, 0, l1, 0], [b, 0, l2, 0], [l1, 1, b, 1], [l2, 1, b, 1]]; },
   series() { const b = makeItem('battery', 450, 380), l1 = makeItem('lamp', 250, 140), l2 = makeItem('lamp', 650, 140); return [[b, 0, l1, 0], [l1, 1, l2, 0], [l2, 1, b, 1]]; },
   fan() { const b = makeItem('battery', 450, 380), s = makeItem('switch', 200, 140, { on: true }), m = makeItem('motor', 600, 140); return [[b, 0, s, 0], [s, 1, m, 0], [m, 1, b, 1]]; },
+  digit() { const b = makeItem('battery', 150, 260), r = makeItem('resistor', 300, 140), d = makeItem('seg7', 600, 260); return [[b, 0, d, 0], [b, 0, d, 5], [b, 0, d, 6], [b, 0, d, 2], [b, 0, d, 3], [d, 7, r, 1], [r, 0, b, 1]]; },
   buzz() { const b = makeItem('battery', 450, 380), s = makeItem('switch', 200, 140, { on: true }), z = makeItem('buzzer', 600, 140); return [[b, 0, s, 0], [s, 1, z, 0], [z, 1, b, 1]]; },
   start() { makeItem('battery', 200, 380); makeItem('switch', 200, 140); makeItem('resistor', 450, 140); makeItem('lamp', 700, 140); return []; },
 };

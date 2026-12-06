@@ -53,15 +53,19 @@
     opamp: { name: 'Операционный усилитель', ref: 'OA', pins: ['IN+', 'IN−', 'OUT'], defaults: { value: 9 } }, // value — питание ±, В
     timer555: { name: 'Таймер 555', ref: 'U', pins: ['VCC', 'GND', 'TRG', 'THR', 'DIS', 'OUT'], defaults: {} },
     gate: { name: 'Логический вентиль', ref: 'GATE', pins: ['A', 'B', 'Y'], defaults: { kind: 'nand', value: 5 } }, // value — питание логики, В
+    bar: { name: 'Светодиодная шкала', ref: 'BAR', pins: ['1', '2', '3', '4', '5', '6', '7', '8', 'COM'], defaults: { color: 'green' } }, // 8 светодиодов, общий катод
+    seg7: { name: 'Семисегментный индикатор', ref: 'DS', pins: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'COM'], defaults: { color: 'red' } }, // общий катод
+    relay: { name: 'Реле', ref: 'K', pins: ['К+', 'К−', 'COM', 'NO', 'NC'], defaults: { value: 9 } }, // value — рабочее напряжение катушки, В
     dff: { name: 'D-триггер', ref: 'FF', pins: ['D', 'CLK', 'Q', 'NQ'], defaults: { value: 5 } },
     gen: { name: 'Генератор', ref: 'G', pins: ['+', '−'], defaults: { value: 5, freq: 100, duty: 0.5, wave: 'square' } },
   };
   const isSource = (it) => it.type === 'battery' || it.type === 'gen';
-  const DYNAMIC = ['capacitor', 'inductor', 'gen', 'timer555', 'gate', 'dff'];
+  const DYNAMIC = ['capacitor', 'inductor', 'gen', 'timer555', 'gate', 'dff', 'relay'];
   const GATE_KINDS = { and: 'И', or: 'ИЛИ', nand: 'И-НЕ', nor: 'ИЛИ-НЕ', xor: 'исключающее ИЛИ', not: 'НЕ' };
   const gateF = (kind, a, b) => (kind === 'and' ? a & b : kind === 'or' ? a | b : kind === 'nand' ? 1 - (a & b) : kind === 'nor' ? 1 - (a | b) : kind === 'xor' ? a ^ b : 1 - a);
   const logicVdd = (it) => Math.max(1, Number(it.value) || 5);
-  const unusedPin = (it, i) => it.type === 'gate' && it.kind === 'not' && i === 1;
+  const unusedPin = (it, i) => (it.type === 'gate' && it.kind === 'not' && i === 1) || ((it.type === 'seg7' || it.type === 'bar') && i < SEG_N[it.type]); // сегменты можно не подключать
+  const RELAY_COIL_R = 100, RELAY_R_ON = 0.05, RELAY_PULL = 0.6, RELAY_DROP = 0.3, RELAY_BURN_K = 2, RELAY_MAX_A = 3;
   const MOTOR_R = 27, MOTOR_START_V = 0.8, MOTOR_BURN_K = 1.5, BUZZER_R = 150, BUZZER_ON_V = 2.5, BUZZER_MAX_V = 18;
   const T555_MIN_VCC = 4.5, T555_DROP = 1.7, T555_RH = 20, T555_RL = 10, T555_VLOW = 0.1, T555_IQ_R = 3000, T555_MAX_A = 0.2, LOGIC_ROUT = 50, LOGIC_MAX_A = 0.025, G_LOGIC_PD = 1e-6;
   // напряжение генератора в момент t
@@ -73,7 +77,7 @@
   }
   const srcV = (it, t) => (it.type === 'gen' ? genV(it, t) : Number(it.value) || 0);
   const G_BE_OFF = 1e-6; // слабая «утечка» база–эмиттер, чтобы плавающая база не открывала транзистор
-  const BETA = 100, VBE = 0.7, VCE_SAT = 0.2, R_SAT = 2, NPN_MAX_A = 0.2;
+  const BETA = 100, VBE = 0.7, VCE_SAT = 0.2, R_SAT = 2, NPN_MAX_A = 0.5;
   const VTH = 2, K_MOS = 5, G_MOS_MAX = 20, MOS_MAX_A = 1;
   const OA_GAIN = 1e5, OA_GOUT = 0.1, OA_MAX_A = 0.05;
   const oaLim = (it) => Math.max(1, (Number(it.value) || 9) - 1);
@@ -129,7 +133,42 @@
    * items: [{id,type,value?,color?,on?}]
    * wires: [{a,ai,b,bi}]
    */
+  // Семисегментный индикатор = 7 светодиодов с общим катодом. Раскрываем его в обычные светодиоды,
+  // считаем как обычно и собираем результат обратно в одну деталь.
+  const SEG_DIGITS = { '1111110': 0, '0110000': 1, '1101101': 2, '1111001': 3, '0110011': 4, '1011011': 5, '1011111': 6, '1110000': 7, '1111111': 8, '1111011': 9 };
+  const SEG_BASE = 1e6;
+  const SEG_N = { seg7: 7, bar: 8 };
   function solve(items, wires, opts) {
+    const segs = items.filter((i) => SEG_N[i.type]);
+    if (!segs.length) return solveCore(items, wires, opts);
+    const vid = (id, k) => SEG_BASE + id * 10 + k, ids = new Set(segs.map((i) => i.id)), segOf = new Map(segs.map((i) => [i.id, i.type]));
+    const items2 = items.filter((i) => i.type !== 'seg7'), wires2 = [];
+    for (const sg of segs) for (let k = 0; k < SEG_N[sg.type]; k++) items2.push({ id: vid(sg.id, k), type: 'led', color: sg.color || 'red' });
+    const mapPin = (id, pin) => (ids.has(id) ? (pin < SEG_N[segOf.get(id)] ? [vid(id, pin), 0] : [vid(id, 0), 1]) : [id, pin]);
+    for (const w of wires) {
+      const [a, ai] = mapPin(w.a, w.ai), [b, bi] = mapPin(w.b, w.bi);
+      wires2.push({ ...w, a, ai, b, bi });
+    }
+    for (const sg of segs) for (let k = 1; k < SEG_N[sg.type]; k++) wires2.push({ a: vid(sg.id, 0), ai: 1, b: vid(sg.id, k), bi: 1 }); // общий катод
+    const res = solveCore(items2, wires2, opts);
+    for (const sg of segs) {
+      const on = [], cur = [];
+      let total = 0, burnt = false, vmax = 0;
+      const n = SEG_N[sg.type];
+      for (let k = 0; k < n; k++) {
+        const c = res.comps[vid(sg.id, k)];
+        on.push(c.on ? 1 : 0); cur.push(c.i); total += Math.max(0, c.i); burnt = burnt || !!c.burnt; vmax = Math.max(vmax, c.v);
+        res.pinIn[key(sg.id, k)] = res.pinIn[key(vid(sg.id, k), 0)] || 0;
+        delete res.comps[vid(sg.id, k)];
+      }
+      res.pinIn[key(sg.id, n)] = -total;
+      const code = on.join('');
+      res.comps[sg.id] = { v: vmax, i: total, segs: on, segI: cur, digit: sg.type === 'seg7' && code in SEG_DIGITS ? SEG_DIGITS[code] : null, level: on.reduce((a, b) => a + b, 0), on: on.some(Boolean), brightness: on.some(Boolean) ? 1 : 0, power: 0, burnt };
+    }
+    for (const k of Object.keys(res.pinIn)) if (+k.split(':')[0] >= SEG_BASE) delete res.pinIn[k];
+    return res;
+  }
+  function solveCore(items, wires, opts) {
     opts = opts || {};
     const dt = opts.dt || 0, tNow = opts.t || 0, dyn = opts.state || {};
     const dget = (id) => (dyn.dig && dyn.dig.get(id)) || {};
@@ -241,6 +280,13 @@
             if (q1) { stampG(ou, vc, 1 / T555_RH); stampI(ou, vc, -T555_DROP / T555_RH); }
             else { stampG(ou, gn, 1 / T555_RL); stampI(ou, gn, T555_VLOW / T555_RL); stampG(ds, gn, 1 / T555_RL); }
           }
+          continue;
+        }
+        if (it.type === 'relay') {
+          const on = !!dget(it.id).on, com = nodeOf(it.id, 2);
+          stampG(nodeOf(it.id, 0), nodeOf(it.id, 1), 1 / RELAY_COIL_R);
+          stampG(com, nodeOf(it.id, 3), on ? 1 / RELAY_R_ON : G_OFF);
+          stampG(com, nodeOf(it.id, 4), on ? G_OFF : 1 / RELAY_R_ON);
           continue;
         }
         if (it.type === 'gate' || it.type === 'dff') {
@@ -371,7 +417,7 @@
           if (act !== t555.get(it.id)) { t555.set(it.id, act); changed = true; }
           continue;
         }
-        if (it.type === 'gate' || it.type === 'dff') continue;
+        if (it.type === 'gate' || it.type === 'dff' || it.type === 'relay') continue;
         if (it.type === 'nmos') {
           const vgs = vOf(it.id, 0) - vOf(it.id, 2);
           let g = vgs > VTH ? Math.min(G_MOS_MAX, K_MOS * (vgs - VTH)) : 0;
@@ -442,6 +488,16 @@
         const pv = iq + (q1 && act ? iout : 0), po = -iout;
         comps[it.id] = { v: ou - gn, i: iout, vout: ou - gn, vcc, thr: th, trg: tg, q: q1, active: act, on: !!(q1 && act), power: 0, dnext: { q: nq }, burnt: Math.abs(iout) > T555_MAX_A };
         pinIn[key(it.id, 0)] = pv; pinIn[key(it.id, 1)] = -(pv + po + idis); pinIn[key(it.id, 2)] = 0; pinIn[key(it.id, 3)] = 0; pinIn[key(it.id, 4)] = idis; pinIn[key(it.id, 5)] = po;
+        continue;
+      }
+      if (it.type === 'relay') {
+        const rated = Math.max(1, Number(it.value) || 9), st = dget(it.id), was = !!st.on;
+        const vc = vOf(it.id, 0) - vOf(it.id, 1), ic = vc / RELAY_COIL_R;
+        const gOn = 1 / RELAY_R_ON, gNo = was ? gOn : G_OFF, gNc = was ? G_OFF : gOn;
+        const ino = (vOf(it.id, 2) - vOf(it.id, 3)) * gNo, inc = (vOf(it.id, 2) - vOf(it.id, 4)) * gNc;
+        const next = was ? vc >= rated * RELAY_DROP : vc >= rated * RELAY_PULL; // гистерезис: отпускает при меньшем напряжении
+        comps[it.id] = { v: vc, i: ic, vc, on: was, closed: was, power: vc * ic, dnext: { on: next }, ino, inc, burnt: Math.abs(vc) > rated * RELAY_BURN_K || Math.abs(ino) > RELAY_MAX_A || Math.abs(inc) > RELAY_MAX_A, brightness: was ? 1 : 0 };
+        pinIn[key(it.id, 0)] = ic; pinIn[key(it.id, 1)] = -ic; pinIn[key(it.id, 2)] = ino + inc; pinIn[key(it.id, 3)] = -ino; pinIn[key(it.id, 4)] = -inc;
         continue;
       }
       if (it.type === 'gate' || it.type === 'dff') {
@@ -662,11 +718,13 @@
       rep.hints.push('Включи последовательно резистор: R = (Uисточника − Uпадения) / I. Для светодиода на 9 В и 15 мА это около 470 Ω.');
       return rep;
     }
-    const burntOther = items.filter((i) => ['npn', 'nmos', 'zener', 'opamp', 'timer555', 'gate', 'dff', 'motor', 'buzzer'].includes(i.type) && sim.comps[i.id].burnt);
+    const burntOther = items.filter((i) => ['npn', 'nmos', 'zener', 'opamp', 'timer555', 'gate', 'dff', 'motor', 'buzzer', 'relay', 'seg7', 'bar'].includes(i.type) && sim.comps[i.id].burnt);
     if (burntOther.length) {
       const o = burntOther[0];
       rep.level = 'error';
-      rep.msg = o.type === 'motor'
+      rep.msg = o.type === 'seg7' || o.type === 'bar'
+        ? `Сегмент индикатора ${label(o)} перегорел бы: ток ${fmtA(sim.comps[o.id].i)} слишком велик. Поставь резистор между COM и «−».`
+        : o.type === 'motor'
         ? `Мотор ${label(o)} сгорел бы: на нём ${fmtV(Math.abs(sim.comps[o.id].v))} при рабочих ${o.value} В.`
         : o.type === 'buzzer'
           ? `Зуммер ${label(o)} сгорел бы: на нём ${fmtV(Math.abs(sim.comps[o.id].v))}, а допустимо не больше ${BUZZER_MAX_V} В.`
@@ -676,7 +734,7 @@
           ? `Выход ОУ ${label(o)} перегружен: ток ${fmtA(Math.abs(sim.comps[o.id].i))}, а он держит не больше 50 мА.`
           : !['npn', 'nmos'].includes(o.type) ? `Выход элемента ${label(o)} (${TYPES[o.type].name}) перегружен: ток ${fmtA(Math.abs(sim.comps[o.id].i))}.`
           : `Транзистор ${label(o)} перегружен: ток ${fmtA(Math.abs(sim.comps[o.id].i))} слишком велик.`;
-      rep.hints.push(o.type === 'motor' ? 'Подай напряжение поменьше или включи последовательно резистор.' : o.type === 'buzzer' ? 'Включи последовательно резистор или снизь напряжение источника.' : o.type === 'zener' ? 'Добавь последовательно резистор: R = (Uисточника − Uстаб) / Iст.' : o.type === 'opamp' ? 'Нагрузка слишком тяжёлая для выхода ОУ: увеличь её сопротивление или поставь после ОУ транзистор.' : !['npn', 'nmos'].includes(o.type) ? 'Выход держит ограниченный ток: включи нагрузку через резистор или транзистор.' : 'Ограничь ток нагрузки резистором.');
+      rep.hints.push(o.type === 'seg7' || o.type === 'bar' ? 'Один резистор на общем выводе COM ограничивает ток всех сегментов.' : o.type === 'motor' ? 'Подай напряжение поменьше или включи последовательно резистор.' : o.type === 'buzzer' ? 'Включи последовательно резистор или снизь напряжение источника.' : o.type === 'zener' ? 'Добавь последовательно резистор: R = (Uисточника − Uстаб) / Iст.' : o.type === 'opamp' ? 'Нагрузка слишком тяжёлая для выхода ОУ: увеличь её сопротивление или поставь после ОУ транзистор.' : !['npn', 'nmos'].includes(o.type) ? 'Выход держит ограниченный ток: включи нагрузку через резистор или транзистор.' : 'Ограничь ток нагрузки резистором.');
       return rep;
     }
     if (burntRes.length) {

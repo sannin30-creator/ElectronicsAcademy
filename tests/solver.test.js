@@ -220,4 +220,13 @@ test('зуммер: порог 2.5 В, полярность, перегрузк�
   assert.ok(!r.sim.comps[2].on && r.sim.comps[2].reversed && r.hints.some((h) => /полярност/.test(h)));
   assert.strictEqual(run(24).level, 'error');
 });
+test('семисегментник: цифры по сегментам, общий резистор, перегрузка без резистора', () => {
+  const items = [bat(1, 9), { id: 2, type: 'resistor', value: 330 }, { id: 3, type: 'seg7' }];
+  const digit = (pins) => S.analyze(items, [...pins.map((k) => W(1, 0, 3, k)), W(3, 7, 2, 0), W(2, 1, 1, 1)]).sim.comps[3].digit;
+  assert.strictEqual(digit([0, 1, 2]), 7);
+  assert.strictEqual(digit([0, 1, 3, 4, 6]), 2);
+  assert.strictEqual(digit([0, 1, 2, 3, 4, 5, 6]), 8);
+  assert.strictEqual(digit([0, 3]), null);
+  assert.strictEqual(S.analyze([bat(1, 9), { id: 3, type: 'seg7' }], [W(1, 0, 3, 0), W(3, 7, 1, 1)]).level, 'error');
+});
 console.log(`\nВсе тесты пройдены: ${n}`);

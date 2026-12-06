@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Электроника Academy</title>
 <link rel="stylesheet" href="style.css">
@@ -17,7 +17,7 @@
 <main>
   <aside class="panel">
     <h2>Библиотека компонентов</h2>
-    <p class="help">Нажми на компонент, чтобы добавить его на поле. Перетаскивай блоки мышью.</p>
+    <p class="help">Нажми на компонент, чтобы добавить его на поле. Перетаскивай блоки мышью или пальцем.</p>
     <div class="palette" id="palette">
       <button data-type="battery">🔋 Источник 9 В</button>
       <button data-type="switch">⏻ Выключатель</button>
@@ -42,6 +42,9 @@
       <button data-type="timer555">⏲ Таймер 555</button>
       <button data-type="gate">&amp; Логический вентиль</button>
       <button data-type="dff">⎍ D-триггер</button>
+      <button data-type="relay">🧲 Реле</button>
+      <button data-type="bar">▤ Светодиодная шкала</button>
+      <button data-type="seg7">8 Семисегментный индикатор</button>
     </div>
     <h3>Действия</h3>
     <button class="btn" id="undo">↶ Отменить (Ctrl+Z)</button>
@@ -54,6 +57,7 @@
       <option value="led">Светодиод + резистор</option>
       <option value="lamp">Лампа с выключателем</option>
       <option value="fan">Мотор с вентилятором</option>
+      <option value="digit">Цифра на индикаторе</option>
       <option value="buzz">Зуммер (звуковой сигнал)</option>
       <option value="noR">Светодиод без резистора (опасно)</option>
       <option value="parallel">Две лампы параллельно</option>
@@ -77,7 +81,7 @@
       <button class="btn inline primary" id="run">▶ Проверить цепь</button>
       <button class="btn inline" id="reset">Разомкнуть выключатели</button>
     </div>
-    <div class="stage"><svg id="work" viewBox="0 0 900 520" aria-label="Рабочее поле"></svg></div>
+    <div class="stage"><div class="zoombar"><button id="zoomIn" title="Приблизить">＋</button><button id="zoomOut" title="Отдалить">－</button><button id="zoomReset" title="Показать всё поле" style="visibility:hidden">⌂</button></div><svg id="work" viewBox="0 0 900 520" aria-label="Рабочее поле"></svg></div>
     <div class="scopebox" id="scopeBox" hidden>
       <div class="scopebar">
         <strong>Осциллограф</strong>

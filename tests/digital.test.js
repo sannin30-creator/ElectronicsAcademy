@@ -111,4 +111,22 @@ test('триггер Шмитта: выход переключается при 
   assert.ok(Math.max(...calm) - Math.min(...calm) < 0.5, 'при амплитуде 3 В порог не достигается — выход замер');
 });
 
+test('реле: катушка замыкает NO, при снятии питания возвращается на NC, есть гистерезис', () => {
+  const mk = (swOn, bat = 9) => ({
+    items: [{ id: 1, type: 'battery', value: bat }, { id: 2, type: 'switch', on: swOn }, { id: 3, type: 'relay', value: 9 }, { id: 4, type: 'lamp', value: 100 }, { id: 5, type: 'led', color: 'red' }, { id: 6, type: 'resistor', value: 330 }],
+    wires: [W(1, 0, 2, 0), W(2, 1, 3, 0), W(3, 1, 1, 1), W(1, 0, 3, 2), W(3, 3, 4, 0), W(4, 1, 1, 1), W(3, 4, 6, 0), W(6, 1, 5, 0), W(5, 1, 1, 1)],
+  });
+  const a = mk(true), sim = run(a.items, a.wires, 0.05, 0.05);
+  assert.ok(sim.rep.sim.comps[3].on, 'реле включено');
+  assert.ok(sim.rep.sim.comps[4].brightness > 0.01 && !sim.rep.sim.comps[5].on, 'лампа на NO горит, светодиод на NC погас');
+  a.items[1].on = false; sim.advance(a.items, a.wires, 0.05, 1e9);
+  assert.ok(!sim.rep.sim.comps[3].on, 'реле отпустило');
+  assert.ok(sim.rep.sim.comps[5].on && !(sim.rep.sim.comps[4].brightness > 0.01), 'светодиод на NC загорелся, лампа погасла');
+  // напряжение между порогами: срабатывает только с «разгона», держится при снижении
+  const b = mk(true, 4), s2 = run(b.items, b.wires, 0.05, 0.05);
+  assert.ok(!s2.rep.sim.comps[3].on, '4 В < 60% от 9 В — не срабатывает');
+  const hi = mk(true, 9), s3 = run(hi.items, hi.wires, 0.05, 0.05); hi.items[0].value = 4; s3.advance(hi.items, hi.wires, 0.05, 1e9);
+  assert.ok(s3.rep.sim.comps[3].on, 'уже включённое реле держится при 4 В (>30%)');
+});
+
 console.log(`Тестов цифровой части: ${n}`);

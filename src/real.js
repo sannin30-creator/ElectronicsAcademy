@@ -64,6 +64,17 @@
     <linearGradient id="gMetal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3f5f9"/><stop offset=".5" stop-color="#b9c0cc"/><stop offset="1" stop-color="#8b93a1"/></linearGradient>`;
 
   /** it, c — как в app.js; возвращает SVG в локальных координатах компонента */
+  // «солнце» над фоторезистором и «пламя/лёд» над терморезистором (анимируются в animateFx по классам fx-ray и fx-flame)
+  function sunSvg(l, cx, cy) {
+    const r = 5 + 6 * l, rays = Array.from({ length: 8 }, (_, k) => { const a = k * Math.PI / 4, r1 = r + 3, r2 = r + 5 + 8 * l; return `<line class="fx-ray" data-k="${k}" data-o="${(0.25 + 0.75 * l).toFixed(2)}" x1="${(cx + r1 * Math.cos(a)).toFixed(1)}" y1="${(cy + r1 * Math.sin(a)).toFixed(1)}" x2="${(cx + r2 * Math.cos(a)).toFixed(1)}" y2="${(cy + r2 * Math.sin(a)).toFixed(1)}" stroke="#ffd166" stroke-width="2.4" stroke-linecap="round"/>`; }).join('');
+    return `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="#ffd166" opacity="${(0.35 + 0.65 * l).toFixed(2)}"/>` + rays;
+  }
+  function tempMark(t, cx, cy) { // t в °C
+    if (t >= 55) { const k = Math.min(1.6, 0.7 + (t - 55) / 45); return `<g class="fx-flame" data-x="${cx}" data-y="${cy + 10}" data-k="${k.toFixed(2)}"><path d="M0 0C-9-8-6-18 0-28C2-20 10-16 7-6C5-2 2 0 0 0Z" fill="#ff7a3d"/><path d="M0 0C-4-4-3-10 0-15C2-11 5-8 3-3C2-1 1 0 0 0Z" fill="#ffd166"/></g>`; }
+    if (t <= 5) return `<text x="${cx}" y="${cy + 6}" text-anchor="middle" font-size="20" fill="#9fd6ff">❄</text>`;
+    return '';
+  }
+
   function symbol(it, c) {
     const flip = !!it.flip;
     const T = (x, y, str, size, fill, anchor, extra) => `<g transform="translate(${x} ${y})${flip ? ' scale(-1,1)' : ''}${extra || ''}"><text fill="${fill || '#fff'}" font-size="${size || 10}" font-weight="700" text-anchor="${anchor || 'middle'}">${str}</text></g>`;
@@ -138,14 +149,17 @@
       }
       case 'ldr': {
         const l = it.light === undefined ? 0.5 : it.light;
+        const sun = sunSvg(l, -30, -30);
         s = lead('M-50 0H-14M14 0H50') + `<g filter="url(#shd)"><circle r="19" fill="#c4753a" stroke="#6b3d1c" stroke-width="2"/></g><circle r="15" fill="#d99a58"/>` +
           '<path d="M-11-6H11M11-6V-2H-11V2H11V6H-11" stroke="#7a4a1f" stroke-width="2.4" fill="none" stroke-linejoin="round"/>' +
-          `<path d="M-26-26L-16-16M-20-30L-10-20" stroke="#ffd166" stroke-width="3" stroke-linecap="round" opacity="${0.25 + 0.75 * l}"/>`;
+          sun;
         break;
       }
-      case 'ntc':
-        s = lead('M-50 0H-8Q-8 0 -6 12M50 0H8Q8 0 6 12') + `<g filter="url(#shd)"><path d="M0-22C14-22 16 4 8 10H-8C-16 4-14-22 0-22Z" fill="#2a6fc0" stroke="#17406f" stroke-width="1.5"/></g><path d="M-6-14Q-8-4-5 2" stroke="#fff" stroke-width="2.2" fill="none" opacity=".6" stroke-linecap="round"/>` + T(0, 3, 't°', 9, '#fff');
+      case 'ntc': {
+        const tt = Number.isFinite(it.temp) ? it.temp : 25, hue = Math.round(210 - 210 * Math.max(0, Math.min(1, (tt + 20) / 120)));
+        s = lead('M-50 0H-8Q-8 0 -6 12M50 0H8Q8 0 6 12') + tempMark(tt, 26, -22) + `<g filter="url(#shd)"><path d="M0-22C14-22 16 4 8 10H-8C-16 4-14-22 0-22Z" fill="hsl(${hue},70%,45%)" stroke="#17406f" stroke-width="1.5"/></g><path d="M-6-14Q-8-4-5 2" stroke="#fff" stroke-width="2.2" fill="none" opacity=".6" stroke-linecap="round"/>` + T(0, 3, 't°', 9, '#fff');
         break;
+      }
       case 'voltmeter': {
         const val = c ? Math.abs(c.v) : 0;
         s = wire('M-50 0H-26', '#e5384a') + wire('M26 0H50', '#3a404c') + `<g filter="url(#shd)"><rect x="-26" y="-20" width="52" height="40" rx="7" fill="#f2c230" stroke="#9a7608" stroke-width="1.5"/></g>` +
@@ -209,6 +223,29 @@
           T(0, -2, code, 10, '#e6eaf1') + T(0, 12, S.GATE_KINDS[k] + ' → ' + (hi ? '1' : '0'), 8, hi ? '#7dffb0' : '#8fa1bd');
         break;
       }
+      case 'bar': {
+        const sg = (c && c.segs) || [];
+        s = wire('M-50 36H-30M-50 12H-30M-50-12H-30M-50-36H-30M50 36H30M50 12H30M50-12H30M50-36H30M0 62V46') +
+          `<g filter="url(#shd)"><rect x="-30" y="-46" width="60" height="92" rx="4" fill="#15171c" stroke="#06070a" stroke-width="1.5"/></g>` +
+          Array.from({ length: 8 }, (_, k) => { const y = 41 - k * 11, hex = k >= 7 ? '#ff4d5e' : k >= 5 ? '#ffd166' : '#4bd49a'; return `<rect x="-22" y="${y - 4}" width="44" height="8" rx="2" fill="${sg[k] ? hex : '#2c3a33'}"/>`; }).join('') + (c && c.burnt ? CHAR : '');
+        break;
+      }
+      case 'seg7': {
+        const hex = (S.LED_COLORS[it.color] || S.LED_COLORS.red).hex, sg = (c && c.segs) || [];
+        const P = ['M-10-26H10', 'M13-23V-3', 'M13 3V23', 'M-10 26H10', 'M-13 3V23', 'M-13-23V-3', 'M-10 0H10'];
+        s = wire('M-50-36H-30M-50-12H-30M-50 12H-30M-50 36H-30M50-36H30M50-12H30M50 12H30M50 36H30') +
+          `<g filter="url(#shd)"><rect x="-30" y="-46" width="60" height="92" rx="4" fill="#15171c" stroke="#06070a" stroke-width="1.5"/></g><rect x="-22" y="-38" width="44" height="76" rx="2" fill="#2a1416"/>` +
+          P.map((d, k) => `<path d="${d}" stroke="${sg[k] ? hex : '#4a2a2d'}" stroke-width="5" stroke-linecap="round" fill="none"/>`).join('') + (c && c.burnt ? CHAR : '');
+        break;
+      }
+      case 'relay': {
+        const on = !!(c && c.on);
+        s = wire('M-50-14H-24M-50 14H-24M50 0H24M50-28H24M50 28H24') +
+          `<g filter="url(#shd)"><rect x="-26" y="-34" width="52" height="68" rx="5" fill="#2a5fa8" stroke="${on ? '#ffd166' : '#16345f'}" stroke-width="${on ? 2.5 : 1.5}"/></g>` +
+          `<rect x="-18" y="-26" width="36" height="22" rx="2" fill="#1d4a86"/><path d="M-12 ${on ? 12 : 8}H12" stroke="#cfd6e4" stroke-width="3" stroke-linecap="round"/>` +
+          T(0, -14, 'РЕЛЕ', 9, '#e6eaf1') + T(0, 24, on ? 'ВКЛ' : 'ВЫКЛ', 9, on ? '#ffd166' : '#a9c1e6') + (c && c.burnt ? CHAR : '');
+        break;
+      }
       case 'dff': {
         const hi = c && c.q;
         s = wire('M-50-14H-26') + wire('M-50 14H-26') + wire('M26-14H50') + wire('M26 14H50') +
@@ -233,7 +270,7 @@
 
   function esc(s) { return String(s).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m])); }
 
-  const api = { symbol, defs, background, wireColors, roundPath, resBands, shade };
+  const api = { sunSvg, tempMark, symbol, defs, background, wireColors, roundPath, resBands, shade };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Real = api;
 })(typeof window !== 'undefined' ? window : globalThis);
