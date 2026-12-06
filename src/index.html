@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Электроника Academy</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">⚡ Электроника <b>Academy</b></div>
+  <div class="sub">Локальная учебная мастерская · версия 0.12</div>
+  <button class="btn inline" id="soundBtn" title="Включить или выключить звук">🔊 Звук</button>
+  <button class="btn inline tour-launch" id="tourBtn" title="Интерактивные экскурсии по программе">🎓 Обучение</button>
+</header>
+<main>
+  <aside class="panel">
+    <h2>Библиотека компонентов</h2>
+    <p class="help">Нажми на компонент, чтобы добавить его на поле. Перетаскивай блоки мышью.</p>
+    <div class="palette" id="palette">
+      <button data-type="battery">🔋 Источник 9 В</button>
+      <button data-type="switch">⏻ Выключатель</button>
+      <button data-type="resistor">〰 Резистор 330 Ω</button>
+      <button data-type="lamp">💡 Лампа</button>
+      <button data-type="motor">🌀 Мотор с вентилятором</button>
+      <button data-type="buzzer">🔔 Зуммер</button>
+      <button data-type="led">🔴 Светодиод</button>
+      <button data-type="ground">⏚ Земля</button>
+      <button data-type="diode">▶| Диод</button>
+      <button data-type="pot">🎛 Потенциометр 10 кΩ</button>
+      <button data-type="ldr">☀ Фоторезистор</button>
+      <button data-type="ntc">🌡 Термистор NTC</button>
+      <button data-type="voltmeter">Ⓥ Вольтметр</button>
+      <button data-type="capacitor">⫴ Конденсатор</button>
+      <button data-type="inductor">ʃ Катушка</button>
+      <button data-type="gen">∿ Генератор</button>
+      <button data-type="zener">▶|Z Стабилитрон</button>
+      <button data-type="npn">Ⓠ Транзистор NPN</button>
+      <button data-type="nmos">Ⓜ Полевой транзистор N</button>
+      <button data-type="opamp">▷ Операционный усилитель</button>
+      <button data-type="timer555">⏲ Таймер 555</button>
+      <button data-type="gate">&amp; Логический вентиль</button>
+      <button data-type="dff">⎍ D-триггер</button>
+    </div>
+    <h3>Действия</h3>
+    <button class="btn" id="undo">↶ Отменить (Ctrl+Z)</button>
+    <button class="btn" id="delSel">🗑 Удалить выбранное (Del)</button>
+    <button class="btn" id="deleteMode">✖ Режим удаления: ВЫКЛ</button>
+    <button class="btn" id="clear">Очистить поле</button>
+    <h3>Примеры</h3>
+    <select id="examples" aria-label="Примеры схем">
+      <option value="">Загрузить пример…</option>
+      <option value="led">Светодиод + резистор</option>
+      <option value="lamp">Лампа с выключателем</option>
+      <option value="fan">Мотор с вентилятором</option>
+      <option value="buzz">Зуммер (звуковой сигнал)</option>
+      <option value="noR">Светодиод без резистора (опасно)</option>
+      <option value="parallel">Две лампы параллельно</option>
+      <option value="short">Короткое замыкание (опасно)</option>
+      <option value="series">Две лампы последовательно</option>
+      <option value="start">Заготовка для урока</option>
+    </select>
+    <h3>Файл</h3>
+    <button class="btn" id="save">💾 Сохранить схему</button>
+    <button class="btn" id="load">📂 Открыть схему</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+    <div class="lesson"><b>Подсказка</b>
+      <p class="help">Чтобы соединить контакты, протяни провод от одного кружка к другому (или щёлкни по двум контактам по очереди). Выключатель переключается щелчком.</p>
+    </div>
+  </aside>
+
+  <section class="panel">
+    <div class="toolbar">
+      <button class="btn inline active" id="schematic">Принципиальная схема</button>
+      <button class="btn inline" id="breadboard">🔌 Реальный вид</button>
+      <button class="btn inline primary" id="run">▶ Проверить цепь</button>
+      <button class="btn inline" id="reset">Разомкнуть выключатели</button>
+    </div>
+    <div class="stage"><svg id="work" viewBox="0 0 900 520" aria-label="Рабочее поле"></svg></div>
+    <div class="scopebox" id="scopeBox" hidden>
+      <div class="scopebar">
+        <strong>Осциллограф</strong>
+        <select id="timebase" aria-label="Длительность экрана осциллографа">
+          <option value="0.001">окно 1 мс</option><option value="0.005">окно 5 мс</option><option value="0.01">окно 10 мс</option><option value="0.02">окно 20 мс</option><option value="0.05">окно 50 мс</option>
+          <option value="0.1" selected>окно 100 мс</option><option value="0.5">окно 500 мс</option><option value="1">окно 1 с</option>
+          <option value="5">окно 5 с</option><option value="10">окно 10 с</option>
+        </select>
+        <button class="btn inline" id="simToggle">⏸ Пауза</button>
+        <button class="btn inline" id="simReset">⟲ Сброс</button>
+        <span id="simTime" class="muted"></span>
+      </div>
+      <canvas id="scope" width="900" height="240"></canvas>
+    </div>
+    <div class="readout">
+      <div class="metric"><small>Напряжение источника</small><strong id="volts">— В</strong></div>
+      <div class="metric"><small>Ток цепи</small><strong id="amps">— А</strong></div>
+      <div class="metric"><small>Сопротивление цепи</small><strong id="ohms">— Ω</strong></div>
+    </div>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+  </section>
+
+  <aside class="right">
+    <div class="panel" id="lessonPanel">
+      <h2>Уроки</h2>
+      <select id="lessonSel" aria-label="Выбор урока"></select>
+      <div class="lnav">
+        <button class="btn inline" id="lPrev" title="Предыдущий урок">←</button>
+        <button class="btn inline" id="lNext" title="Следующий урок">→</button>
+        <button class="btn inline" id="lStart" title="Заново поставить компоненты урока">Заготовка</button>
+      </div>
+      <div class="progress"><div id="lBar"></div></div>
+      <small class="muted" id="lProgress"></small>
+      <h3 id="lTitle"></h3>
+      <p class="muted" id="lGoal"></p>
+      <details open><summary>Теория</summary><div id="lTheory" class="theory"></div></details>
+      <ul class="check" id="checklist"></ul>
+      <details><summary>Подсказка</summary><div id="lHint" class="help"></div></details>
+      <div class="status" id="lDone" hidden>Урок пройден! Переходи к следующему.</div>
+    </div>
+    <div class="panel gap">
+      <h2>Мультиметр</h2>
+      <select id="meter" aria-label="Режим мультиметра">
+        <option value="voltage">Напряжение</option>
+        <option value="current">Ток</option>
+        <option value="resistance">Сопротивление</option>
+      </select>
+      <div class="lesson"><small class="muted" id="meterWhat">—</small>
+        <div class="big" id="meterVal">—</div>
+        <p class="help" id="meterInfo"></p>
+      </div>
+      <h3>Выбранный компонент</h3>
+      <div id="props" class="help">Ничего не выбрано.</div>
+    </div>
+    <div class="panel gap">
+      <h2>Контроль знаний</h2>
+      <p class="help" id="qText"></p>
+      <div id="qOpts" class="opts"></div>
+      <div id="qResult" class="help"></div>
+      <button class="btn" id="qNext" hidden>Следующий вопрос →</button>
+    </div>
+  </aside>
+</main>
+<footer>Учебная модель постоянного тока. Не подключай к программе реальные электрические установки. Все расчёты упрощены.</footer>
+<script src="solver.js"></script>
+<script src="sim.js"></script>
+<script src="lessons.js"></script>
+<script src="real.js"></script>
+<script src="sound.js"></script>
+<script src="app.js"></script>
+<script src="tour.js"></script>
+</body>
+</html>

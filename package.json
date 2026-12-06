@@ -1,0 +1,38 @@
+{
+  "name": "electronics-academy",
+  "version": "0.12.0",
+  "description": "Локальная учебная академия электротехники и электроники",
+  "main": "main.js",
+  "author": "Electronics Academy",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node tests/solver.test.js && node tests/sim.test.js && node tests/lessons.test.js && node tests/digital.test.js",
+    "dist": "electron-builder --win nsis --x64",
+    "dist:safe": "electron-builder --win nsis --x64 -c.win.signAndEditExecutable=false",
+    "pack": "electron-builder --win dir --x64 -c.win.signAndEditExecutable=false"
+  },
+  "devDependencies": {
+    "electron": "30.5.1",
+    "electron-builder": "24.13.3"
+  },
+  "build": {
+    "appId": "ru.electronics.academy",
+    "productName": "Electronics Academy",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "src/**/*", "build/icon.png", "package.json"],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "artifactName": "Electronics-Academy-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Электроника Academy",
+      "language": "1049"
+    }
+  }
+}
