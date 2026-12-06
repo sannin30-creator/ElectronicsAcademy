@@ -685,7 +685,7 @@ function viewComp(it) {
   }
   if (c && isDynamic() && it.type === 'buzzer') {
     const b = sim.avgB.get(it.id) || 0;
-    return { ...c, sound: b, on: b > 0.5 };
+    return { ...c, sound: b, on: b > 0.2 };
   }
   if (c && isDynamic() && (it.type === 'led' || it.type === 'lamp')) {
     const b = sim.avgB.get(it.id) || 0;
@@ -749,7 +749,7 @@ const t0 = performance.now();
     for (const it of state.items) {
       const c = report.sim && report.sim.comps[it.id]; if (!c) continue;
       const v = viewComp(it); if (!v) continue;
-      if (it.type === 'buzzer' && v.sound > 0.5 && !c.burnt) buzz = 1;
+      if (it.type === 'buzzer' && v.sound > 0.2 && !c.burnt) buzz = 1;
       if (it.type === 'motor') motor = Math.max(motor, Math.abs(v.speed || 0));
     }
     Sound.update({ buzz, motor, short: !!(report.level === 'error' && /Короткое/.test(report.msg || '')) });
