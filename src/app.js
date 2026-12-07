@@ -281,12 +281,12 @@ function updateLesson() {
   const l = lesson();
   const x = Lessons.makeCtx(state.items, report, isDynamic() ? sim : null);
   const st = prog.tasks[l.id] || (prog.tasks[l.id] = []);
-  let changed = false;
+  let changed = false, newTask = -1;
   l.tasks.forEach((t, k) => {
     if (st[k]) return;
     let ok = false;
     try { ok = !!t.ok(x); } catch (e) { ok = false; }
-    if (ok) { st[k] = true; changed = true; }
+    if (ok) { st[k] = true; changed = true; newTask = k; }
   });
   const ul = $('checklist');
   const lsig = l.id + ':' + l.tasks.map((_, k) => (st[k] ? 1 : 0)).join('');
@@ -295,7 +295,14 @@ function updateLesson() {
     l.tasks.forEach((t, k) => { const li = document.createElement('li'); li.textContent = t.text; if (st[k]) li.className = 'done'; ul.appendChild(li); });
   }
   const all = l.tasks.every((_, k) => st[k]);
-  if (all && !prog.done[l.id]) { prog.done[l.id] = true; changed = true; buildLessonSelect(); }
+  let justDone = false;
+  if (all && !prog.done[l.id]) { prog.done[l.id] = true; changed = true; justDone = true; buildLessonSelect(); }
+  if (newTask >= 0 && window.Sound) {
+    const li = ul.children[newTask];
+    if (li && window.FX) { FX.pulse(li); const p = FX.at(li); FX.float('✔', p.x, p.y, '#4bd49a'); }
+    if (!justDone) Sound.sfx('ok');
+  }
+  if (justDone && window.Sound) { Sound.sfx('win'); if (window.FX) { FX.confetti(); const d = $('lDone'); setTimeout(() => FX.pulse(d), 50); } }
   $('lDone').hidden = !all;
   if (all) $('lDone').textContent = l.explain ? 'Решено! Разбор: ' + l.explain : 'Урок пройден! Переходи к следующему.';
   const n = Object.keys(prog.done).length;
@@ -709,6 +716,7 @@ function draw() {
     const sw = item(ui.toggle.id);
     if (sw && sw.on && report.flowing) { const a = pinPos(sw, sw.flip ? 0 : 1); o += fxSpark(a.x - (sw.flip ? -26 : 26), a.y, 7, 77, ` data-t0="${ui.toggle.t}" data-ttl="450"`); }
   }
+  if (window.LabOverlay) { try { o += window.LabOverlay(); } catch (e) { /* щупы не должны ломать рисование */ } }
   svg.innerHTML = o;
 }
 function viewComp(it) {
@@ -1114,6 +1122,24 @@ window.EA = {
     return { items: state.items, wires: state.wires, sel: ui.sel && ui.sel.kind === 'item' ? item(ui.sel.id) : null, mode: ui.mode, report, lessonId: l.id, tasksDone: st.filter(Boolean).length, meter: $('meter').value, timebase: sim.window, running };
   },
   loadExample, gotoLesson, setMode,
+  // лаборатория: добавление деталей с номиналом, провода, очистка, перерисовка
+  addItems(type, props, n) {
+    pushHistory(); const ids = [];
+    for (let k = 0; k < n; k++) {
+      let spot = null;
+      for (let y = 120; y <= 420 && !spot; y += 70) for (let x = 130; x <= 830 && !spot; x += 140) if (!state.items.some((i) => Math.abs(i.x - x) < 120 && Math.abs(i.y - y) < 60)) spot = { x, y };
+      if (!spot) spot = { x: snap(150 + Math.random() * 650), y: snap(100 + Math.random() * 330) };
+      ids.push(makeItem(type, spot.x, spot.y, props || {}).id);
+    }
+    ui.sel = { kind: 'item', id: ids[ids.length - 1] }; recompute(); renderProps(); return ids;
+  },
+  addWireBetween(a, ai, b, bi) { addWire({ id: a, pin: ai }, { id: b, pin: bi }); },
+  clearAll() { pushHistory(); state.items = []; state.wires = []; ui.sel = null; ui.pending = null; recompute(); renderProps(); },
+  toSvg, hitPin, hitItem, redraw() { draw(); },
+  pinPos, 
+  // группа детали «как в жизни» для чужих экранов (мастерская ремонта)
+  partG(it, c) { const fl = it.flip && it.type !== 'ground', body = Real.symbol(it, c || null); return `<g transform="translate(${it.x} ${it.y})">${fl ? `<g transform="scale(-1,1)">${body}</g>` : body}</g>`; },
+  defsSvg() { return `<defs><radialGradient id="gl-lamp"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".95"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/></radialGradient>${Object.entries(LED_COLORS).map(([k, q]) => `<radialGradient id="gl-${k}"><stop offset="0" stop-color="${q.hex}" stop-opacity=".95"/><stop offset="1" stop-color="${q.hex}" stop-opacity="0"/></radialGradient>`).join('')}${Real.defs()}</defs>`; },
   // картинка детали для справочника: mode 'schematic' | 'real'; c — состояние (on, brightness, speed, segs ...)
   partSvg(type, props, mode, c) {
     if (!TYPES[type]) return '';

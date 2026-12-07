@@ -184,6 +184,7 @@
     body.querySelectorAll('.opts [data-i]').forEach((b) => {
       b.onclick = () => {
         const i = +b.dataset.i, good = i === q.c; if (good) r.ok++; else r.wrong.push(q);
+        if (window.Sound) Sound.sfx(good ? 'ok' : 'bad');
         body.querySelectorAll('.opts [data-i]').forEach((x) => { x.disabled = true; if (+x.dataset.i === q.c) x.classList.add('ok'); });
         if (!good) b.classList.add('bad');
         $('qfb').innerHTML = `<div class="sec ${good ? 'rule' : 'bad'}"><b>${good ? 'Верно!' : 'Не совсем.'}</b> ${esc(q.e)}</div><button class="btn primary inline" id="qnext">${r.i + 1 < r.qs.length ? 'Дальше' : 'Результат'}</button>`;
@@ -198,6 +199,7 @@
     const best = old && old.pct > pct ? { ...old, passed: old.passed || passed } : rec;
     if (r.id === 'exam') quiz.exam = best; else quiz.topics[r.id] = best;
     quiz.tries[r.id] = (quiz.tries[r.id] || 0) + 1;
+    if (window.Sound) Sound.sfx(passed ? 'win' : 'bad'); if (passed && window.FX) FX.confetti();
     saveQuiz(); if (window.Game) window.Game.refresh(true);
     body.innerHTML = `<div class="lib-page"><h3>${esc(r.title)}: результат</h3><div class="score ${passed ? 'ok' : 'bad'}">${pct}%</div><p>${r.ok} правильных ответов из ${r.qs.length}. ${passed ? 'Тема пройдена!' : 'Нужно хотя бы 80%. Перечитай справочник по теме и попробуй ещё раз.'}</p>
       ${r.wrong.length ? `<h4>Разбор ошибок</h4>${r.wrong.map((q) => `<div class="sec bad"><b>${esc(q.q)}</b><br>Правильно: ${esc(q.opts[q.c])}. ${esc(q.e)}</div>`).join('')}` : ''}

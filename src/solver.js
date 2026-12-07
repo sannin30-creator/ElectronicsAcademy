@@ -613,7 +613,9 @@
       }
       comps[it.id] = c;
     }
-    return { comps, pinIn, V, nodeCount: n };
+    // напряжение на выводе относительно «земли» схемы (для щупов мультиметра); NaN — вывод никуда не подключён
+    const pinV = (id, pin) => { const k = key(id, pin); if (!parent.has(k)) return NaN; const q = nodeOf(id, pin); return q < 0 ? 0 : V[q]; };
+    return { comps, pinIn, V, nodeCount: n, pinV };
   }
 
   // ---------- форматирование ----------

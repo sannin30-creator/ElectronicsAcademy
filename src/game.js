@@ -136,6 +136,8 @@
     if (gs.seen && announce) {
       const lines = [], dx = xp - gs.seen.xp;
       if (dx > 0) lines.push(`<b>+${dx} XP</b> · всего ${xp}`);
+      if (dx > 0 && window.Sound) Sound.sfx('coin');
+      if (rk > rankOf(gs.seen.xp) && window.Sound) { Sound.sfx('rank'); if (window.FX) FX.confetti(); }
       if (rk > rankOf(gs.seen.xp)) lines.push(`🎉 Новое звание: <b>${R[rk][1]} ${R[rk][2]}</b>`);
       ach.filter((a) => !gs.seen.ach.includes(a)).forEach((a) => { const d = ACH.find((x) => x[0] === a); lines.push(`${d[1]} Достижение: <b>${esc(d[2])}</b>`); });
       if (lines.length) { const nx = nextNode(); toast(lines, nx ? { label: '▶ Дальше: ' + nx.title, fn: go } : null); }
@@ -235,9 +237,10 @@
   function finishStep(sid, mistakes, title) {
     const stars = mistakes === 0 ? 3 : mistakes <= 1 ? 2 : 1;
     const had = gs.k[sid] || 0; gs.k[sid] = Math.max(had, stars); delete gs.sk[sid]; saveG();
+    if (window.Sound) Sound.sfx(stars === 3 ? 'win' : 'ok'); if (stars === 3 && window.FX) FX.confetti();
     refresh(true);
     const nx = nextNode();
-    body().innerHTML = `<div class="lib-page"><h3>${esc(title)}: готово!</h3><div class="score ok">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div><p>${mistakes === 0 ? 'Без единой ошибки. Отлично!' : `Ошибок: ${mistakes}. Звёзды можно улучшить, если пройти шаг ещё раз.`}</p>
+    body().innerHTML = `<div class="lib-page"><h3>${esc(title)}: готово!</h3><div class="score ok">${[0, 1, 2].map((k) => `<span class="st" style="animation-delay:${k * 0.18}s">${k < stars ? '★' : '☆'}</span>`).join('')}</div><p>${mistakes === 0 ? 'Без единой ошибки. Отлично!' : `Ошибок: ${mistakes}. Звёзды можно улучшить, если пройти шаг ещё раз.`}</p>
       <div class="actions">${nx ? '<button class="btn primary inline" id="rNext"></button>' : ''}<button class="btn inline" id="rMap">🗺️ К карте</button></div></div>`;
     if (nx) { $('rNext').textContent = '▶ Дальше: ' + nx.title; $('rNext').onclick = go; }
     $('rMap').onclick = render;
@@ -253,6 +256,7 @@
       host.querySelectorAll('.opts [data-k]').forEach((bt) => {
         bt.textContent = q.a[+bt.dataset.k];
         bt.onclick = () => {
+          if (window.Sound) Sound.sfx(+bt.dataset.k === 0 ? 'ok' : 'bad');
           if (+bt.dataset.k === 0) {
             host.querySelectorAll('.opts [data-k]').forEach((x) => { x.disabled = true; if (+x.dataset.k === 0) x.classList.add('ok'); });
             host.querySelector('#qfb').innerHTML = `<div class="sec rule"><b>Верно!</b> ${esc(q.e)}</div><button class="btn primary inline" id="qn">${i + 1 < qs.length ? 'Дальше' : 'Завершить'}</button>`;
@@ -300,6 +304,7 @@
     host.querySelectorAll('[data-k]').forEach((bt) => {
       bt.textContent = d.a[+bt.dataset.k];
       bt.onclick = () => {
+        if (window.Sound) Sound.sfx(+bt.dataset.k === 0 ? 'ok' : 'bad');
         if (+bt.dataset.k === 0) {
           host.querySelectorAll('[data-k]').forEach((x) => { x.disabled = true; if (+x.dataset.k === 0) x.classList.add('ok'); });
           host.querySelector('#qfb').innerHTML = `<div class="sec rule"><b>Диагноз верный.</b> ${esc(d.e)}</div><button class="btn primary inline" id="dn">Завершить</button>`;
@@ -326,6 +331,7 @@
         if (!isFinite(v)) { $('cFb').innerHTML = '<div class="sec bad">Введи число.</div>'; return; }
         const ok = Math.abs(v - p.ans) <= Math.abs(p.ans) * p.tol;
         if (!ok) wrong++;
+        if (window.Sound) Sound.sfx(ok ? 'ok' : 'bad');
         const ansTxt = String(+p.ans.toPrecision(4)).replace('.', ',') + ' ' + p.unit;
         $('cFb').innerHTML = `<div class="sec ${ok ? 'rule' : 'bad'}"><b>${ok ? 'Верно!' : 'Неверно.'}</b> Правильный ответ: ${esc(ansTxt)}. ${esc(p.hint)}</div><button class="btn primary inline" id="cNx">${i + 1 < probs.length ? 'Дальше' : 'Результат'}</button>`;
         $('cOk').disabled = true; inp.disabled = true;
