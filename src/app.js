@@ -260,7 +260,7 @@ function buildLessonSelect() {
     const g = document.createElement('optgroup'); g.label = name;
     Lessons.LESSONS.filter((l) => l.section === si).forEach((l) => {
       const o = document.createElement('option'); o.value = l.id;
-      o.textContent = `${prog.done[l.id] ? '✔ ' : ''}${l.id}. ${l.title}`;
+      o.textContent = `${prog.done[l.id] ? '✔ ' : ''}${l.stars ? '★'.repeat(l.stars) + ' ' : l.id + '. '}${l.title}`;
       g.appendChild(o);
     });
     sel.appendChild(g);
@@ -269,7 +269,7 @@ function buildLessonSelect() {
 }
 function renderLesson() {
   const l = lesson();
-  $('lTitle').textContent = `Урок ${l.id}. ${l.title}`;
+  $('lTitle').textContent = l.stars ? `Головоломка ${l.id - 200}. ${'★'.repeat(l.stars)}${'☆'.repeat(4 - l.stars)} ${l.title}` : `Урок ${l.id}. ${l.title}`;
   $('lGoal').textContent = 'Цель: ' + l.goal;
   const th = $('lTheory'); th.innerHTML = '';
   l.theory.forEach((t) => { const p = document.createElement('p'); p.textContent = t; th.appendChild(p); });
@@ -297,17 +297,19 @@ function updateLesson() {
   const all = l.tasks.every((_, k) => st[k]);
   if (all && !prog.done[l.id]) { prog.done[l.id] = true; changed = true; buildLessonSelect(); }
   $('lDone').hidden = !all;
+  if (all) $('lDone').textContent = l.explain ? 'Решено! Разбор: ' + l.explain : 'Урок пройден! Переходи к следующему.';
   const n = Object.keys(prog.done).length;
-  $('lProgress').textContent = `Пройдено уроков: ${n} из ${Lessons.LESSONS.length}`;
+  $('lProgress').textContent = `Пройдено: ${n} из ${Lessons.LESSONS.length}`;
   $('lBar').style.width = (100 * n / Lessons.LESSONS.length) + '%';
-  if (changed) saveProg();
+  if (changed) { saveProg(); if (window.Game) Game.refresh(true); }
 }
 function loadStarter() {
   const l = lesson();
   pushHistory();
   state = { items: [], wires: [], nextId: 1 };
   const cols = [160, 360, 560, 760], rows = [140, 270, 400];
-  l.starter.forEach(([type, props], k) => makeItem(type, cols[k % 4], rows[Math.floor(k / 4)], props));
+  l.starter.forEach(([type, props, px, py], k) => makeItem(type, px !== undefined ? px : cols[k % 4], py !== undefined ? py : rows[Math.floor(k / 4)], props));
+  (l.wires || []).forEach(([a, ai, b, bi], k) => { const A = state.items[a - 1], B = state.items[b - 1]; if (A && B) state.wires.push({ id: k + 1, a: A.id, ai, b: B.id, bi }); });
   prog.tasks[l.id] = [];
   if (l.timebase) { sim.setWindow(l.timebase); $('timebase').value = String(l.timebase); }
   running = true; $('simToggle').textContent = '⏸ Пауза';
@@ -493,7 +495,11 @@ function symbol(it, c) {
       s = lead('M-50 0H-26M26 0H50') + `<rect x="-26" y="-10" width="52" height="20" rx="2" fill="none" stroke="${col}" stroke-width="3"/><path d="M-30 20L-14 20L14-20L30-20" stroke="#ff9aa5" stroke-width="2.5" fill="none" transform="translate(0 0) scale(.8)"/><text x="0" y="-16" fill="#ff9aa5" font-size="11" text-anchor="middle">t°</text>${window.Real ? Real.tempMark(Number.isFinite(it.temp) ? it.temp : 25, 36, -24) : ''}`;
       break;
     case 'voltmeter':
-      s = lead('M-50 0H-17M17 0H50') + `<circle r="17" fill="#0f2a1f" stroke="${col}" stroke-width="3"/><text y="6" fill="#7fe3b8" font-size="18" font-weight="700" text-anchor="middle">V</text>`;
+      s = lead('M-50 0H-17M17 0H50') + `<circle r="17" fill="#0f2a1f" stroke="${col}" stroke-width="3"/>` + (() => {
+        const v = c ? Math.abs(c.v) : 0, range = [1, 2, 5, 10, 20, 50, 100, 200].find((r) => r >= v) || 200, a = -50 + 100 * Math.min(1.08, v / range);
+        const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => { const t = (-50 + 100 * f) * Math.PI / 180; return `<line x1="${(9 * Math.sin(t)).toFixed(1)}" y1="${(8 - 9 * Math.cos(t)).toFixed(1)}" x2="${(12.5 * Math.sin(t)).toFixed(1)}" y2="${(8 - 12.5 * Math.cos(t)).toFixed(1)}" stroke="#7fe3b8" stroke-width="1.3"/>`; }).join('');
+        return ticks + `<g class="fx-needle" data-id="${it.id}" data-a="${a.toFixed(1)}"><line x1="0" y1="8" x2="0" y2="-3" stroke="#ff6b6b" stroke-width="1.8" stroke-linecap="round"/></g><circle cy="8" r="2" fill="#dbe8f6"/><text y="-8" fill="#7fe3b8" font-size="6" text-anchor="middle">V</text><text x="0" y="15" fill="#7fe3b8" font-size="5" text-anchor="middle">${range}</text>`;
+      })();
       break;
     case 'diode': {
       const on = c && c.on;
@@ -723,13 +729,18 @@ function viewComp(it) {
 }
 // эффекты: искры, взрыв, дым (кадры считаются от времени, разметку перерисовывает draw())
 const rnd = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-const relayState = new Map(), fanAngle = new Map(); let lastFx = 0;
+const needle = new Map(), relayState = new Map(), fanAngle = new Map(); let lastFx = 0;
 function animateFx(now) {
   const dtf = Math.min(0.1, (now - (lastFx || now)) / 1000); lastFx = now;
   svg.querySelectorAll('.fan-rot').forEach((g) => {
     const id = g.dataset.id, sp = +g.dataset.speed || 0;
     const a = ((fanAngle.get(id) || 0) + sp * 900 * dtf) % 360; // 100% = 2.5 об/с
     fanAngle.set(id, a); g.setAttribute('transform', `rotate(${a.toFixed(1)})`);
+  });
+  svg.querySelectorAll('.fx-needle').forEach((n) => { // стрелка прибора: пружина с лёгким «перелётом»
+    const id = n.dataset.id, t = +n.dataset.a, st = needle.get(id) || { a: -50, w: 0 };
+    const acc = (t - st.a) * 220 - st.w * 16; st.w += acc * dtf; st.a += st.w * dtf; needle.set(id, st);
+    n.setAttribute('transform', `rotate(${st.a.toFixed(1)} 0 8)`);
   });
   svg.querySelectorAll('.fx-ray').forEach((r) => { r.setAttribute('opacity', ((+r.dataset.o) * (0.75 + 0.25 * Math.sin(now / 350 + (+r.dataset.k) * 0.8))).toFixed(2)); });
   svg.querySelectorAll('.fx-flame').forEach((f) => {
@@ -1103,6 +1114,16 @@ window.EA = {
     return { items: state.items, wires: state.wires, sel: ui.sel && ui.sel.kind === 'item' ? item(ui.sel.id) : null, mode: ui.mode, report, lessonId: l.id, tasksDone: st.filter(Boolean).length, meter: $('meter').value, timebase: sim.window, running };
   },
   loadExample, gotoLesson, setMode,
+  // картинка детали для справочника: mode 'schematic' | 'real'; c — состояние (on, brightness, speed, segs ...)
+  partSvg(type, props, mode, c) {
+    if (!TYPES[type]) return '';
+    const it = { id: 0, type, x: 0, y: 0, flip: false, ref: '', ...TYPES[type].defaults, ...(props || {}) };
+    let body = '';
+    try { body = mode === 'real' ? Real.symbol(it, c || null) : symbol(it, c || null); } catch (e) { body = ''; }
+    const defs = `<defs>${Object.entries(LED_COLORS).map(([k, q]) => `<radialGradient id="gl-${k}"><stop offset="0" stop-color="${q.hex}" stop-opacity=".95"/><stop offset="1" stop-color="${q.hex}" stop-opacity="0"/></radialGradient>`).join('')}${Real.defs()}</defs>`;
+    return `<svg viewBox="-70 -62 140 124" class="part-svg" xmlns="http://www.w3.org/2000/svg">${defs}${body}</svg>`;
+  },
+  progress() { return { done: prog.done, lessons: Lessons.LESSONS.map((l) => ({ id: l.id, title: l.title, puzzle: !!l.stars, stars: l.stars || 0 })) }; },
 };
 try { if (localStorage.getItem('ea_view') === 'real') setMode('real'); } catch (e) { /* не критично */ }
 })();
