@@ -88,9 +88,11 @@
     CD.ACTS.forEach((a) => a.steps.forEach((s) => { if (typeof s === 'string') out.push(s); else s.options.forEach((o) => o.steps.forEach((x) => out.push(x))); }));
     return out;
   }
-  const maxXP = () => allSteps().reduce((a, s) => a + info(s).xp, 0);
+  // дополнительные источники опыта: путеводитель и мастерская
+  const extra = () => { const o = { now: 0, max: 0 }; ['Guide', 'Repair'].forEach((n) => { try { const x = window[n] && window[n].xp && window[n].xp(); if (x) { o.now += x.now; o.max += x.max; } } catch (e) { /* не критично */ } }); return o; };
+  const maxXP = () => allSteps().reduce((a, s) => a + info(s).xp, 0) + extra().max;
   const RANKS = () => { const m = maxXP(); return FRACT.map((r) => [Math.round(r[0] * m), r[1], r[2]]); };
-  function xpNow() { return allSteps().reduce((a, s) => a + earnedXP(s), 0); }
+  function xpNow() { return allSteps().reduce((a, s) => a + earnedXP(s), 0) + extra().now; }
   function rankOf(xp) { let i = 0; RANKS().forEach((r, k) => { if (xp >= r[0]) i = k; }); return i; }
 
   // ---------- достижения ----------
@@ -102,6 +104,7 @@
     return { L: cnt('L'), Lt: tot('L'), P: cnt('P'), Pt: tot('P'), K: cnt('K'), D: cnt('D'), Dt: tot('D'), C: cnt('C'), Ct: tot('C'), perf, sideDone,
       p4: steps.filter((s) => s[0] === 'P' && info(s).stars === 4 && isDone(s)).length,
       perfectQ: Object.values(q.topics).some((r) => r && r.pct === 100), topics: QZ.TOPICS.filter((t) => q.topics[t.id] && q.topics[t.id].passed).length, topicsT: QZ.TOPICS.length,
+      guide: !!(window.Guide && Guide.state().finished), repairs: window.Repair ? Repair.count() : 0,
       exam: !!(q.exam && q.exam.passed), acts: st.filter((a) => a.complete).length, actsT: st.length, done };
   }
   const ACH = [
@@ -118,6 +121,8 @@
     ['topics', '📘', 'Знаток', 'Сдай все тесты по темам', (c) => c.topics >= c.topicsT],
     ['exam', '🏅', 'Экзаменатор', 'Сдай итоговый экзамен', (c) => c.exam],
     ['act4', '🚩', 'В пути', 'Пройди четыре акта', (c) => c.acts >= 4],
+    ['guide', '🧭', 'Выпускник путеводителя', 'Пройди путеводитель до диплома', (c) => c.guide],
+    ['fixer', '🔧', 'Мастер на все руки', 'Почини 5 приборов в мастерской', (c) => c.repairs >= 5],
     ['all', '🏁', 'Финиш', 'Пройди все акты', (c) => c.acts >= c.actsT],
   ];
   const earned = () => { const c = counters(); return ACH.filter((a) => a[4](c)).map((a) => a[0]); };

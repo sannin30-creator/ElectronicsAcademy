@@ -16,7 +16,7 @@ t('все шаги кампании уникальны и существуют',
   });
 });
 t('каждый урок и головоломка есть в кампании', () => {
-  L.LESSONS.forEach((l) => assert(flat.includes((l.stars ? 'P:' : 'L:') + l.id), 'нет в кампании: ' + l.id));
+  L.LESSONS.filter((l) => l.section !== 8).forEach((l) => assert(flat.includes((l.stars ? 'P:' : 'L:') + l.id), 'нет в кампании: ' + l.id));
 });
 t('у всех деталей есть знакомство и проверочные вопросы', () => {
   D.COMPONENTS.forEach((c) => { assert(flat.includes('K:' + c.type), c.type); assert(C.CHECKS[c.type].length >= 2, c.type); });

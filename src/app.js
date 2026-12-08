@@ -308,7 +308,7 @@ function updateLesson() {
   const n = Object.keys(prog.done).length;
   $('lProgress').textContent = `Пройдено: ${n} из ${Lessons.LESSONS.length}`;
   $('lBar').style.width = (100 * n / Lessons.LESSONS.length) + '%';
-  if (changed) { saveProg(); if (window.Game) Game.refresh(true); }
+  if (changed) { saveProg(); if (window.Game) Game.refresh(true); if (window.Guide) Guide.onProgress(); }
 }
 function loadStarter() {
   const l = lesson();
@@ -627,10 +627,17 @@ function itemInfo(it, c) {
 function draw() {
   let o = `<defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#263951"/></pattern>
   <pattern id="holes" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="2" fill="#0c2a21"/></pattern>
+  <linearGradient id="bgg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e1d33"/><stop offset="1" stop-color="#07101d"/></linearGradient>
+  <radialGradient id="vig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></radialGradient>
+  <radialGradient id="spot" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#2a5b8c" stop-opacity=".22"/><stop offset="1" stop-color="#2a5b8c" stop-opacity="0"/></radialGradient>
+  <linearGradient id="bodyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#25415f"/><stop offset="1" stop-color="#13243a"/></linearGradient>
+  <linearGradient id="bodyS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f6592"/><stop offset="1" stop-color="#1a3a58"/></linearGradient>
+  <filter id="shd" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#000" flood-opacity=".5"/></filter>
+  <filter id="glw" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3"/></filter>
   <radialGradient id="gl-lamp"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".95"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/></radialGradient>
   ${Object.entries(LED_COLORS).map(([k, c]) => `<radialGradient id="gl-${k}"><stop offset="0" stop-color="${c.hex}" stop-opacity=".95"/><stop offset="1" stop-color="${c.hex}" stop-opacity="0"/></radialGradient>`).join('')}${Real.defs()}</defs>`;
   const real = ui.mode === 'real';
-  o += real ? Real.background(W, H) : `<rect width="${W}" height="${H}" fill="#0a1422"/><rect width="${W}" height="${H}" fill="url(#dots)"/>`;
+  o += real ? Real.background(W, H) : `<rect width="${W}" height="${H}" fill="url(#bgg)"/><rect width="${W}" height="${H}" fill="url(#spot)"/><rect width="${W}" height="${H}" fill="url(#dots)"/><rect width="${W}" height="${H}" fill="url(#vig)" pointer-events="none"/>`;
   const wcol = real ? Real.wireColors(state) : null;
   const isShort = report.level === 'error' && /Короткое/.test(report.msg || '');
   const it0 = (it) => ({ x: it.x, y: it.y });
@@ -651,8 +658,10 @@ function draw() {
         `<path d="${rd}" transform="translate(-.8 -1.2)" stroke="#fff" stroke-opacity=".28" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
       if (live) o += `<path class="flow" data-dir="${f > 0 ? 1 : -1}" d="${rd}" stroke="#fffbd0" stroke-width="2.6" fill="none" stroke-dasharray="1 12" stroke-linecap="round"/>`;
     } else {
-      o += `<path d="${d}" stroke="${selW ? '#ffd166' : live ? '#2f9e74' : '#6f9ccb'}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
-      if (live) o += `<path class="flow" data-dir="${f > 0 ? 1 : -1}" d="${d}" stroke="#d9fff0" stroke-width="2.5" fill="none" stroke-dasharray="4 10" stroke-linecap="round"/>`;
+      o += `<path d="${d}" stroke="#040a12" stroke-opacity=".75" stroke-width="8.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+      if (live) o += `<path d="${d}" stroke="#35f0a8" stroke-opacity="${Math.min(0.5, 0.18 + Math.abs(f) * 4).toFixed(2)}" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#glw)"/>`;
+      o += `<path d="${d}" stroke="${selW ? '#ffd166' : live ? '#2fd196' : '#5d8fc4'}" stroke-width="4.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" transform="translate(0 -1.2)" stroke="#fff" stroke-opacity=".22" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+      if (live) o += `<path class="flow" data-dir="${f > 0 ? 1 : -1}" d="${d}" stroke="#f2fffa" stroke-width="3" fill="none" stroke-dasharray="1.5 11" stroke-linecap="round"/>`;
     }
   }
   if (ui.wiring && ui.wiring.moved && ui.mouse) { const p = pinPos(item(ui.wiring.from.id), ui.wiring.from.pin); o += `<path d="M${p.x} ${p.y}L${ui.mouse.x} ${ui.mouse.y}" stroke="#ffd166" stroke-width="3" stroke-dasharray="6 5" fill="none"/>`; }
@@ -679,7 +688,7 @@ function draw() {
       }
       continue;
     }
-    o += `<g transform="translate(${it.x} ${it.y})"><rect x="-42" y="-28" width="84" height="56" rx="9" fill="${sel ? '#1f3f5e' : '#14263c'}" fill-opacity="${sel ? 0.9 : 0.55}" stroke="${sel ? '#52c5ff' : '#4b6584'}" stroke-width="${sel ? 2 : 1}"${it.type === 'ground' ? ' display="none"' : ''}/>${symbol(it, c)}</g>`;
+    o += `<g transform="translate(${it.x} ${it.y})"><g${it.type === 'ground' ? ' display="none"' : ''}><rect x="-42" y="-28" width="84" height="56" rx="11" fill="url(#${sel ? 'bodyS' : 'bodyg'})" stroke="${sel ? '#52c5ff' : '#4b6c8f'}" stroke-width="${sel ? 2.2 : 1.2}" filter="url(#shd)"/><path d="M-34-27.4H34" stroke="#fff" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/></g>${symbol(it, c)}</g>`;
     o += `<text x="${it.x}" y="${top}" text-anchor="middle" fill="#fff" font-size="12" font-weight="600">${esc(it.ref)}</text>`;
     const info = itemInfo(it, c);
     if (info) o += `<text x="${it.x}" y="${it.y + bot}" text-anchor="middle" fill="#b9c9dc" font-size="11">${esc(info)}</text>`;
@@ -687,7 +696,7 @@ function draw() {
     for (let i = 0; i < pinCount(it); i++) {
       if (hiddenPin(it, i)) continue;
       const p = pinPos(it, i), isP = ui.pending && ui.pending.id === it.id && ui.pending.pin === i, isW = ui.wiring && ui.wiring.from.id === it.id && ui.wiring.from.pin === i;
-      o += `<circle cx="${p.x}" cy="${p.y}" r="7" fill="${isP || isW ? '#ffd166' : '#55c8ff'}" stroke="#e8f4ff" stroke-width="2"/>`;
+      o += `<circle cx="${p.x}" cy="${p.y}" r="10.5" fill="${isP || isW ? '#ffd166' : '#55c8ff'}" fill-opacity=".18"/><circle cx="${p.x}" cy="${p.y}" r="6.5" fill="${isP || isW ? '#ffd166' : '#55c8ff'}" stroke="#e8f4ff" stroke-width="2"/><circle cx="${p.x - 1.6}" cy="${p.y - 1.8}" r="1.7" fill="#fff" fill-opacity=".7"/>`;
       if (['opamp', 'gate', 'dff', 'timer555', 'relay', 'seg7', 'bar'].includes(it.type) && (p.dir === -1 || p.dir === 1)) o += `<text x="${p.x + (p.dir === -1 ? -11 : 11)}" y="${p.y + 4}" text-anchor="${p.dir === -1 ? 'end' : 'start'}" fill="#dbe8f6" font-size="10">${TYPES[it.type].pins[i]}</text>`;
       else if (it.type !== 'ground') o += p.dir === 0 || p.dir === 2
         ? `<text x="${p.x + 11}" y="${p.y + 4}" fill="#dbe8f6" font-size="10">${TYPES[it.type].pins[i]}</text>`

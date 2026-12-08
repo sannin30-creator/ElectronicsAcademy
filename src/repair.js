@@ -72,38 +72,19 @@
     view = 'bench'; simNow(); render(); sfx('ok'); startLoop();
   }
 
-  const benchOutside = () => {
-    const c = (idx) => R.compOf(dev, job, idx, res);
-    let o = '';
-    dev.outside.forEach((p, k) => {
-      const t = dtype(p.i), cc = c(p.i), x = 60 + k * 0, y = 0;
-      if (t === 'led' || t === 'lamp') {
-        const col = (window.Solver.LED_COLORS[(job.props[p.i] || {}).color || dev.items[p.i][1].color] || { hex: '#ffd166' }).hex, b = Math.min(1, cc.brightness || 0);
-        o += `<g transform="translate(190 ${72 + k * 0})"><circle r="${34 + 22 * b}" fill="${col}" opacity="${(0.55 * b).toFixed(2)}" class="rp-glow" data-b="${b.toFixed(2)}"/><circle r="22" fill="${b > 0.05 ? col : '#2b2f38'}" stroke="#0e0f13" stroke-width="3"/><path d="M-10-10Q-8-17 0-18" stroke="#fff" stroke-width="3" fill="none" opacity=".6" stroke-linecap="round"/></g>`;
-      } else if (t === 'motor') {
-        const bl = Array.from({ length: 4 }, (_, i) => `<path transform="rotate(${i * 90})" d="M0 0C6-8 24-30 12-38C-2-42-12-20 0 0Z" fill="#7c8da8" stroke="#3f4a5e"/>`).join('');
-        o += `<g transform="translate(190 82)"><circle r="52" fill="#171b24" stroke="#4a5368" stroke-width="5"/><g class="rp-fan" data-s="${(cc.speed || 0).toFixed(3)}" data-k="${p.i}">${bl}</g><circle r="8" fill="#d0d6e2" stroke="#3f4a5e"/></g>`;
-      } else if (t === 'buzzer') {
-        const on = !!cc.on;
-        o += `<g transform="translate(190 80)"><circle r="30" fill="#23262e" stroke="#0e0f13" stroke-width="3"/><circle r="6" fill="#0e0f13"/>${on ? '<circle r="40" class="rp-wave" fill="none" stroke="#9bd6ff" stroke-width="3"/><circle r="40" class="rp-wave w2" fill="none" stroke="#9bd6ff" stroke-width="3"/>' : ''}</g>`;
-      } else if (t === 'voltmeter') {
-        const v = job.powered ? Math.abs(cc.v || 0) : 0;
-        o += `<g transform="translate(190 80)"><rect x="-70" y="-30" width="140" height="60" rx="8" fill="#1c2b1f" stroke="#0e0f13" stroke-width="3"/><text y="12" text-anchor="middle" font-size="32" font-family="monospace" fill="#8cf59a">${v.toFixed(2).replace('.', ',')} В</text></g>`;
-      }
-    });
-    return o;
-  };
+  const devKey = () => Object.keys(R.DEVICES).find((k) => R.DEVICES[k] === dev);
+  const MASK_BY = { flash: ['green'], tester: ['blue'], fan: ['green'], night: ['black', 'purple'], supply5: ['red'], thermofan: ['blue', 'green'] };
   function exteriorSvg() {
-    let sens = '';
-    (dev.outside || []).forEach((p, k) => { const t = dtype(p.i); if ((t === 'ntc' || t === 'ldr') && k > 0) sens += `<g transform="translate(190 200)"><rect x="-26" y="-14" width="52" height="28" rx="14" fill="#1b1f29" stroke="#4a5368" stroke-width="2"/><circle r="8" fill="${t === 'ldr' ? '#c98a4b' : '#6b4423'}"/><text y="30" text-anchor="middle" font-size="11" fill="#cfd6e4">${t === 'ldr' ? 'датчик света' : 'датчик тепла'}</text></g>`; });
-    const sw = job.powered;
-    return `<svg viewBox="0 0 380 280" class="rp-ext"><defs><linearGradient id="rpcase" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dev.color}"/><stop offset="1" stop-color="#14161c"/></linearGradient></defs>
-      <rect x="10" y="8" width="360" height="262" rx="28" fill="url(#rpcase)" stroke="#0e0f13" stroke-width="4"/>
-      <rect x="22" y="20" width="336" height="238" rx="20" fill="#10131a" opacity=".55"/>
-      <text x="190" y="256" text-anchor="middle" font-size="14" fill="#e8ecf4" opacity=".85">${dev.icon} ${esc(dev.name)}</text>
-      ${caseOpen ? '' : [[36, 36], [344, 36], [36, 238], [344, 238]].map((q) => `<g transform="translate(${q[0]} ${q[1]})"><circle r="8" fill="#9aa3b5" stroke="#3a4152"/><path d="M-5 0H5" stroke="#3a4152" stroke-width="2"/></g>`).join('')}
-      ${benchOutside()}${sens}
-      <g data-act="pw" style="cursor:pointer" transform="translate(190 160)"><rect x="-44" y="-18" width="88" height="36" rx="18" fill="${sw ? '#1f6f4a' : '#3a3f4d'}" stroke="#0e0f13" stroke-width="3"/><circle cx="${sw ? 26 : -26}" r="13" fill="${sw ? '#4bd49a' : '#8d94a6'}" stroke="#0e0f13" stroke-width="2"/><text x="${sw ? -12 : 12}" y="5" text-anchor="middle" font-size="13" fill="#fff" font-weight="700">${sw ? 'ВКЛ' : 'ВЫКЛ'}</text></g></svg>`;
+    const st = { pw: job.powered, open: caseOpen, b: 0, col: '#ffd166', speed: 0, k: 0, buzz: false, volts: 0, lightOn: true };
+    dev.outside.forEach((p) => {
+      const t = dtype(p.i), cc = R.compOf(dev, job, p.i, res);
+      if (t === 'led' || t === 'lamp') { st.b = Math.min(1, cc.brightness || 0); st.col = (window.Solver.LED_COLORS[(job.props[p.i] || {}).color || dev.items[p.i][1].color] || { hex: '#ffd166' }).hex; }
+      else if (t === 'motor') { st.speed = cc.speed || 0; st.k = p.i; }
+      else if (t === 'buzzer') st.buzz = !!cc.on;
+      else if (t === 'voltmeter') st.volts = cc.v || 0;
+      else if (t === 'ldr') st.lightOn = ((job.env[p.i] || {}).light === undefined ? 0.5 : (job.env[p.i] || {}).light) > 0.4;
+    });
+    return window.RepairArt.exterior(devKey(), st);
   }
 
   function benchView() {
@@ -128,18 +109,19 @@
     if (dev.boards.length > 1) tabs = '<div class="rp-tabs">' + dev.boards.map((n, k) => { const ok = boardOk(k); return `<button class="btn inline${k === board ? ' on' : ''}" data-act="board" data-k="${k}">${esc(n)} <span class="rp-dot ${ok === null ? '' : ok ? 'g' : 'r'}"></span></button>`; }).join('') + '<button class="btn inline" data-act="bcheck">🔍 Тест платы (−🪙 10)</button></div>';
     const mine = new Set(bItems());
     const it = (idx) => ({ id: idx + 1, type: dtype(idx), x: dev.items[idx][2], y: dev.items[idx][3], flip: false, ...(window.Solver.TYPES[dtype(idx)].defaults), ...dev.items[idx][1], ...(job.props[idx] || {}), ...(idx === dev.power ? { on: job.powered } : {}), ...(job.env[idx] || {}) });
-    let svg = `<svg viewBox="0 0 940 460" class="rp-board" id="rpBoard">${EA.defsSvg()}<rect width="940" height="460" rx="14" fill="#14532d"/><rect x="8" y="8" width="924" height="444" rx="10" fill="none" stroke="#2d8a4f" stroke-dasharray="6 5"/>`;
-    for (let x = 30; x < 920; x += 30) for (let y = 30; y < 450; y += 30) svg += `<circle cx="${x}" cy="${y}" r="1.3" fill="#2d8a4f" opacity=".6"/>`;
-    // дорожки
+    const mk = (MASK_BY[devKey()] || ['green'])[board] || 'green', base = RepairArt.pcbBase(mk, dev.name.toUpperCase() + ' · ' + dev.boards[board].toUpperCase(), 940, 460);
+    let svg = `<svg viewBox="0 0 940 460" class="rp-board" id="rpBoard">${EA.defsSvg()}${base.svg}`;
+    // дорожки (медь под маской), с разными «полосами» прокладки
     const wire = (w) => {
       const a = it(w[0]), b = it(w[2]); const A = EA.pinPos(a, w[1]), B = EA.pinPos(b, w[3]);
       const ma = mine.has(w[0]), mb = mine.has(w[2]);
       if (!ma && !mb) return '';
-      if (ma && mb) { const my = Math.max(A.y, B.y) + 46 + ((w[0] * 7 + w[2] * 5) % 4) * 9; return `<path d="M${A.x} ${A.y}L${A.x} ${my}L${B.x} ${my}L${B.x} ${B.y}" fill="none" stroke="#e0a43a" stroke-width="5" stroke-linejoin="round" opacity=".92"/>`; }
+      if (ma && mb) { const lane = Math.max(A.y, B.y) + 46 + ((w[0] * 7 + w[2] * 5) % 4) * 11; return RepairArt.trace(A, B, lane, base.trace, 6); }
       const P = ma ? A : B, to = ma ? w[2] : w[0];
-      return `<path d="M${P.x} ${P.y}L${P.x} ${P.y + 38}" stroke="#e0a43a" stroke-width="5"/><text x="${P.x + 6}" y="${P.y + 52}" font-size="11" fill="#ffe9a8">→ ${esc(dev.boards[(dev.items[to][4] ? dev.items[to][4].b : 0)])}</text>`;
+      return RepairArt.connector(P, 'J → ' + dev.boards[(dev.items[to][4] ? dev.items[to][4].b : 0)]);
     };
     dev.wires.forEach((w) => { svg += wire(w); });
+    bItems().forEach((idx) => { const p = it(idx); for (let i = 0; i < pinCount(idx); i++) svg += RepairArt.pad(EA.pinPos(p, i)); });
     bItems().forEach((idx) => {
       const p = it(idx), f = R.activeFault(job, idx);
       let c = R.compOf(dev, job, idx, res); c = { ...c };
@@ -148,13 +130,13 @@
       if (f && f.clue === 'cracked') g += `<path transform="translate(${p.x} ${p.y})" d="M-14-12L-4-2L-12 4L2 14" stroke="#fff" stroke-width="2" fill="none" opacity=".8"/>`;
       if (f && f.clue === 'oxid') g += `<g transform="translate(${p.x} ${p.y})" fill="#5dd6a8" opacity=".85"><circle cx="-8" cy="-6" r="3"/><circle cx="6" cy="4" r="4"/><circle cx="-2" cy="9" r="2.5"/><circle cx="10" cy="-8" r="2"/></g>`;
       if (f && f.clue === 'bulged') g += `<g transform="translate(${p.x} ${p.y})"><ellipse cx="0" cy="-12" rx="9" ry="5" fill="#b9885a" opacity=".9"/></g>`;
-      svg += `<g class="rp-part" data-act="part" data-i="${idx}" style="cursor:pointer">${g}<rect x="${p.x - 40}" y="${p.y - 34}" width="80" height="68" fill="transparent"/><text x="${p.x}" y="${p.y + 52}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${refOf(idx)}</text></g>`;
+      svg += RepairArt.silk(p, refOf(idx)) + `<g class="rp-part" data-act="part" data-i="${idx}" style="cursor:pointer"><g filter="url(#ra-pds)">${g}</g><rect x="${p.x - 40}" y="${p.y - 34}" width="80" height="68" fill="transparent"/></g>`;
       for (let i = 0; i < pinCount(idx); i++) {
         const P = EA.pinPos(p, i), isR = probe.red && probe.red[0] === idx && probe.red[1] === i, isB = probe.black && probe.black[0] === idx && probe.black[1] === i, isF = first && first[0] === idx && first[1] === i;
         svg += `<circle class="rp-pin${isR || isF ? ' red' : ''}${isB ? ' blk' : ''}" data-act="pin" data-i="${idx}" data-p="${i}" cx="${P.x}" cy="${P.y}" r="${isR || isB || isF ? 10 : 8}"/>`;
       }
     });
-    (dev.tp || []).forEach(([idx, pin, name]) => { if (!mine.has(idx)) return; const P = EA.pinPos(it(idx), pin); svg += `<g pointer-events="none"><circle cx="${P.x}" cy="${P.y}" r="13" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 3"/><text x="${P.x + 14}" y="${P.y - 12}" font-size="12" font-weight="700" fill="#fff">${name}</text></g>`; });
+    (dev.tp || []).forEach(([idx, pin, name]) => { if (!mine.has(idx)) return; svg += RepairArt.tpad(EA.pinPos(it(idx), pin), name); });
     svg += '</svg>';
     // мультиметр
     const rd = reading ? reading.text : '— — —';
@@ -291,6 +273,7 @@
   // после каждого render нужно, чтобы анимация шла
   const _render = render; render = function () { _render(); if (view === 'bench') startLoop(); };
 
-  window.Repair = { open, close, state: () => st, orders: () => R.ORDERS.length };
+  const xp = () => ({ now: Object.values(st.done).reduce((a, d) => a + 20 + 10 * (d.stars || 0), 0), max: R.ORDERS.length * 50 });
+  window.Repair = { open, close, state: () => st, orders: () => R.ORDERS.length, xp, count: doneCount };
   const btn = $('repairBtn'); if (btn) btn.onclick = open;
 })();
