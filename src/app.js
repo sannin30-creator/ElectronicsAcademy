@@ -133,7 +133,8 @@ function toSvg(e) {
   const m = svg.getScreenCTM();
   return m ? pt.matrixTransform(m.inverse()) : { x: 0, y: 0 };
 }
-function hitPin(p, r = ui.touch ? 26 : 13) {
+const pxUnit = () => { const r = svg.getBoundingClientRect(); return r.width ? (svg.viewBox.baseVal.width || 900) / r.width : 1; }; // размер экранного пикселя в единицах поля
+function hitPin(p, r = ui.touch ? Math.max(26, 24 * pxUnit()) : 13) {
   let best = null, bd = r;
   for (const it of state.items) for (let i = 0; i < pinCount(it); i++) {
     if (hiddenPin(it, i)) continue;
@@ -158,7 +159,7 @@ function segDist(p, a, b) {
 function hitWire(p) {
   for (let k = state.wires.length - 1; k >= 0; k--) {
     const pts = wirePts(state.wires[k]);
-    if (pts) for (let i = 1; i < pts.length; i++) if (segDist(p, pts[i - 1], pts[i]) <= 6) return state.wires[k];
+    if (pts) for (let i = 1; i < pts.length; i++) if (segDist(p, pts[i - 1], pts[i]) <= (ui.touch ? Math.max(6, 12 * pxUnit()) : 6)) return state.wires[k];
   }
   return null;
 }
@@ -664,7 +665,7 @@ function draw() {
       if (live) o += `<path class="flow" data-dir="${f > 0 ? 1 : -1}" d="${d}" stroke="#f2fffa" stroke-width="3" fill="none" stroke-dasharray="1.5 11" stroke-linecap="round"/>`;
     }
   }
-  if (ui.wiring && ui.wiring.moved && ui.mouse) { const p = pinPos(item(ui.wiring.from.id), ui.wiring.from.pin); o += `<path d="M${p.x} ${p.y}L${ui.mouse.x} ${ui.mouse.y}" stroke="#ffd166" stroke-width="3" stroke-dasharray="6 5" fill="none"/>`; }
+  if (ui.wiring && ui.wiring.moved && ui.mouse) { const p = pinPos(item(ui.wiring.from.id), ui.wiring.from.pin), sn = hitPin(ui.mouse), sp = sn && !(sn.id === ui.wiring.from.id && sn.pin === ui.wiring.from.pin) ? pinPos(item(sn.id), sn.pin) : null, e2 = sp || ui.mouse; o += `<path d="M${p.x} ${p.y}L${e2.x} ${e2.y}" stroke="#ffd166" stroke-width="3" stroke-dasharray="6 5" fill="none"/>`; if (sp) o += `<circle cx="${sp.x}" cy="${sp.y}" r="${ui.touch ? 16 : 12}" fill="#ffd16655" stroke="#ffd166" stroke-width="2.5"/>`; }
   else if (ui.pending && ui.mouse && item(ui.pending.id)) { const p = pinPos(item(ui.pending.id), ui.pending.pin); o += `<path d="M${p.x} ${p.y}L${ui.mouse.x} ${ui.mouse.y}" stroke="#ffd166" stroke-width="3" stroke-dasharray="6 5" fill="none"/>`; }
 
   // компоненты
@@ -849,10 +850,12 @@ svg.addEventListener('pointerdown', (e) => {
   } else {
     const w = hitWire(p);
     ui.sel = w ? { kind: 'wire', id: w.id } : null;
+    if (!w && ui.touch && zoom.w < VB.W - 0.5) ui.pan = { x: e.clientX, y: e.clientY, zx: zoom.x, zy: zoom.y }; // один палец по пустому месту двигает поле
   }
   renderProps(); draw();
 });
 svg.addEventListener('pointermove', (e) => {
+  if (ui.pan) { const sc = zoom.w / svg.getBoundingClientRect().width; zoom.x = ui.pan.zx - (e.clientX - ui.pan.x) * sc; zoom.y = ui.pan.zy - (e.clientY - ui.pan.y) * sc; applyZoom(); return; }
   const p = toSvg(e); ui.mouse = p;
   if (ui.drag) {
     const it = item(ui.drag.id);
@@ -871,6 +874,7 @@ svg.addEventListener('pointermove', (e) => {
   }
 });
 svg.addEventListener('pointerup', (e) => {
+  ui.pan = null;
   const p = toSvg(e);
   if (ui.wiring) {
     const w = ui.wiring; ui.wiring = null;
@@ -885,7 +889,7 @@ svg.addEventListener('pointerup', (e) => {
     recompute();
   }
 });
-svg.addEventListener('pointercancel', () => { ui.drag = null; ui.wiring = null; draw(); });
+svg.addEventListener('pointercancel', () => { ui.drag = null; ui.wiring = null; ui.pan = null; draw(); });
 
 // ---- масштаб и перемещение поля (щипок двумя пальцами, Ctrl+колесо, кнопки + − ⌂) ----
 const VB = { W: 900, H: 520 };
@@ -905,7 +909,7 @@ svg.addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'touch') return;
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (touches.size === 2) { // второй палец: отменяем начатое перетаскивание и начинаем щипок
-    ui.drag = null; ui.wiring = null;
+    ui.drag = null; ui.wiring = null; ui.pan = null;
     const [a, b] = [...touches.values()];
     pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
     draw();

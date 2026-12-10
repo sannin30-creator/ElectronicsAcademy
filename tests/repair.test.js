@@ -22,5 +22,9 @@ for (const o of R.ORDERS) {
   ok(t2.pass, o.id + ' should pass after repair ' + JSON.stringify(t2));
   ok(job.faults.every((f) => f.fixed), o.id + ' fixed');
 }
+for (const o of R.ORDERS.filter((x) => x.faults.every((f) => f.clue === 'cold'))) {
+  const dev = R.DEVICES[o.dev], job = R.makeJob(o); ok(!R.runTests(dev, job).pass, o.id + ' cold fails');
+  o.faults.forEach((f) => ok(R.resolder(dev, job, f.i).fixed, o.id + ' resolder fixes')); ok(R.runTests(dev, job).pass, o.id + ' passes after resolder');
+}
 console.log(fails ? fails + ' repair failures' : 'repair: ' + R.ORDERS.length + ' orders OK');
 process.exit(fails ? 1 : 0);
