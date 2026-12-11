@@ -14,6 +14,7 @@
   <linearGradient id="ra-bl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fb1ff"/><stop offset="1" stop-color="#1b4f9c"/></linearGradient>
   <linearGradient id="ra-beam" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#fff6c0" stop-opacity=".85"/><stop offset="1" stop-color="#fff6c0" stop-opacity="0"/></linearGradient>
   <radialGradient id="ra-sphere" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".4" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>
+  <radialGradient id="ra-disc3" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff7ad9"/><stop offset=".4" stop-color="#6ad7ff"/><stop offset=".7" stop-color="#ffe36a"/><stop offset="1" stop-color="#9a7bff"/></radialGradient>
   <pattern id="ra-grille" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.6" fill="#0b0d11"/></pattern>
   <filter id="ra-ds" x="-30%" y="-30%" width="170%" height="180%"><feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#000" flood-opacity=".55"/></filter>
   <filter id="ra-blur"><feGaussianBlur stdDeviation="6"/></filter>
@@ -198,6 +199,81 @@
       else if (s.pw) o += `<text x="190" y="124" text-anchor="middle" font-size="14" fill="#7d8696" opacity=".55" font-family="Arial">${sg ? 'нет подсветки' : 'Нет сигнала'}</text><rect x="50" y="56" width="150" height="90" rx="5" fill="#eef2fa" opacity=".05"/>`;
       o += `<circle cx="150" cy="214" r="4" fill="${pw ? '#4bd49a' : '#1d3a2c'}" ${pw ? 'class="rp-glow" data-b="1"' : ''}/><circle cx="168" cy="214" r="4" fill="${sg ? '#4aa3ff' : '#14283a'}" ${sg ? 'class="rp-glow" data-b="1"' : ''}/>`;
       return o + rocker(322, 214, s.pw, 24) + screw(30, 38, s.open) + screw(350, 38, s.open) + screw(30, 212, s.open) + screw(350, 212, s.open) + label(190, 276, 'Монитор «Пиксель-24»', '#aeb8cc', 11);
+    },
+    // Наушники «Звук-2»: оголовье, два амбушюра, шнур с пультом
+    headphones(s) {
+      const bz = s.bz || {}, lit = ((s.leds || {})[6] || 0) > 0.3;
+      const cup = (x, on) => `<g transform="translate(${x} 150)"><g filter="url(#ra-ds)"><rect x="-30" y="-46" width="60" height="92" rx="26" fill="url(#ra-bk)" stroke="#050607" stroke-width="3"/></g><ellipse cx="${x < 190 ? 14 : -14}" cy="0" rx="14" ry="34" fill="#3a3f4b" stroke="#000"/><circle cx="${x < 190 ? 14 : -14}" cy="0" r="8" fill="#0e1014"/>${on ? `<circle cx="${x < 190 ? 14 : -14}" cy="0" r="22" class="rp-wave" fill="none" stroke="#9fd0ff" stroke-width="3"/><circle cx="${x < 190 ? 14 : -14}" cy="0" r="22" class="rp-wave w2" fill="none" stroke="#9fd0ff" stroke-width="3"/>` : ''}</g>`;
+      let o = `<ellipse cx="190" cy="262" rx="130" ry="8" fill="#000" opacity=".35"/><path d="M82 136Q82 34 190 34Q298 34 298 136" fill="none" stroke="#1b1e25" stroke-width="16" stroke-linecap="round"/><path d="M82 136Q82 42 190 42Q298 42 298 136" fill="none" stroke="#6a7180" stroke-width="3" opacity=".5"/>`;
+      o += cup(78, !!bz[3]) + cup(302, !!bz[5]);
+      o += `<circle cx="318" cy="112" r="5" fill="${lit ? '#4bd49a' : '#1d3a2c'}" ${lit ? 'class="rp-glow" data-b="1"' : ''}/>`;
+      o += `<path d="M78 196Q78 244 150 240M302 196Q302 244 230 240" stroke="#16181d" stroke-width="4" fill="none"/><g filter="url(#ra-ds)"><rect x="150" y="226" width="80" height="32" rx="8" fill="url(#ra-bk)" stroke="#050607" stroke-width="2"/></g>`;
+      return o + rocker(190, 242, s.pw, 40) + screw(66, 116, s.open) + screw(314, 116, s.open) + screw(66, 184, s.open) + screw(314, 184, s.open) + label(190, 278, 'Наушники «Звук-2»', '#aeb8cc', 11);
+    },
+    // Миксер «Взбивалка»: ручка с кнопкой, два венчика, миска
+    mixer(s) {
+      const sp = s.sp || {}, lit = ((s.leds || {})[6] || 0) > 0.3;
+      const wh = (x, k) => `<g transform="translate(${x} 188)"><g class="rp-fan" data-s="${((sp[k] || 0) * 1.1).toFixed(3)}" data-k="${k}"><ellipse rx="16" ry="30" fill="none" stroke="#cfd6e2" stroke-width="3"/><ellipse rx="7" ry="30" fill="none" stroke="#cfd6e2" stroke-width="3"/><path d="M0 -30V30" stroke="#cfd6e2" stroke-width="3"/></g></g>`;
+      let o = `<ellipse cx="190" cy="266" rx="120" ry="8" fill="#000" opacity=".35"/><path d="M70 214Q190 270 310 214L296 150H84Z" fill="#e8d6b0" stroke="#8a7440" stroke-width="3"/><path d="M84 156H296" stroke="#fff" stroke-opacity=".5" stroke-width="3"/>`;
+      o += `<g filter="url(#ra-ds)"><path d="M110 40Q110 20 140 20H250Q270 20 270 44V112Q270 134 250 134H130Q110 134 110 112Z" fill="#e0508a" stroke="#7a1f48" stroke-width="3"/><rect x="236" y="-2" width="40" height="30" rx="14" fill="#c43f78" stroke="#7a1f48" stroke-width="3"/></g>`;
+      o += `<rect x="150" y="134" width="12" height="20" fill="#9aa2b0"/><rect x="214" y="134" width="12" height="20" fill="#9aa2b0"/>` + wh(156, 3) + wh(220, 4);
+      o += `<circle cx="136" cy="64" r="6" fill="${lit ? '#4bd49a' : '#1d3a2c'}" ${lit ? 'class="rp-glow" data-b="1"' : ''}/>`;
+      return o + rocker(190, 78, s.pw, 38) + screw(122, 40, s.open) + screw(258, 40, s.open) + screw(122, 112, s.open) + screw(258, 112, s.open) + label(190, 282, 'Миксер «Взбивалка»', '#aeb8cc', 11);
+    },
+    // Электрочайник «Бульк»: колба с водой, носик, ручка, подставка; спираль нагревателя светится, идёт пар
+    kettle(s) {
+      const hot = ((s.leds || {})[4] || 0) > 0.3, lit = ((s.leds || {})[3] || 0) > 0.3;
+      let o = `<ellipse cx="190" cy="262" rx="120" ry="8" fill="#000" opacity=".35"/><rect x="92" y="236" width="196" height="20" rx="8" fill="url(#ra-bk)" stroke="#050607" stroke-width="2"/>`;
+      o += `<g filter="url(#ra-ds)"><path d="M108 232L124 70Q126 50 150 50H250Q274 50 276 70L292 232Z" fill="#dbe8f4" fill-opacity=".55" stroke="#8fa5bb" stroke-width="3"/><path d="M276 76L322 54L326 66L282 104Z" fill="#dbe8f4" fill-opacity=".55" stroke="#8fa5bb" stroke-width="3"/><path d="M110 78Q58 90 62 170Q64 210 110 214" fill="none" stroke="#1b1e25" stroke-width="12" stroke-linecap="round"/></g>`;
+      o += `<path d="M118 150Q190 ${hot ? 138 : 150} 284 150L290 230H110Z" fill="#52a8ff" opacity=".55"/><path d="M122 214Q150 204 178 214T234 214T278 214" stroke="${hot ? '#ff8a3d' : '#7a8296'}" stroke-width="6" fill="none" ${hot ? 'class="rp-glow" data-b="1"' : ''} stroke-linecap="round"/>`;
+      if (hot) o += [0, 1, 2].map((i) => `<path d="M${150 + i * 40} 40Q${142 + i * 40} 24 ${150 + i * 40} 8" stroke="#fff" stroke-width="4" fill="none" opacity=".5" class="rp-wave${i === 1 ? ' w2' : ''}"/>`).join('');
+      o += `<circle cx="190" cy="246" r="4" fill="${lit ? '#ff4a4a' : '#4a1a1a'}" ${lit ? 'class="rp-glow" data-b="1"' : ''}/>`;
+      return o + rocker(240, 246, s.pw, 34) + screw(130, 66, s.open) + screw(250, 66, s.open) + screw(112, 224, s.open) + screw(268, 224, s.open) + label(190, 278, 'Чайник «Бульк»', '#aeb8cc', 11);
+    },
+    // Кухонные весы «Грамм»: платформа, ЖК-дисплей с показанием, сигнал перегруза
+    scales(s) {
+      const lit = ((s.leds || {})[7] || 0) > 0.3, load = ((s.env || {})[3] || {}).pos, g = load === undefined ? 100 : Math.round(load * 500);
+      let o = `<ellipse cx="190" cy="258" rx="140" ry="9" fill="#000" opacity=".35"/><g filter="url(#ra-ds)"><path d="M54 236L78 140H302L326 236Q326 250 308 250H72Q54 250 54 236Z" fill="url(#ra-pl)" stroke="#8a93a4" stroke-width="3"/><rect x="40" y="108" width="300" height="34" rx="10" fill="url(#ra-mt)" stroke="#5b6575" stroke-width="3"/></g>`;
+      o += `<rect x="130" y="160" width="120" height="48" rx="6" fill="${lit ? '#b8c99a' : '#7a8268'}" stroke="#3a4030" stroke-width="2"/>` + (lit ? `<text x="190" y="196" text-anchor="middle" font-size="26" font-weight="700" fill="#2a3322" font-family="monospace">${g} г</text>` : '');
+      o += `<circle cx="92" cy="186" r="9" fill="#c4232e" stroke="#5a0c12" stroke-width="2"/>${s.buzz ? '<circle cx="92" cy="186" r="20" class="rp-wave" fill="none" stroke="#ff8a8a" stroke-width="3"/>' : ''}<circle cx="288" cy="186" r="9" fill="#d9dde6" stroke="#6a7180"/>`;
+      o += `<path d="M96 106Q96 70 190 66Q284 70 284 106Z" fill="#cfd6e2" stroke="#6a7180" stroke-width="3" opacity=".9"/>`;
+      return o + rocker(190, 230, s.pw, 36) + screw(66, 226, s.open) + screw(314, 226, s.open) + screw(88, 148, s.open) + screw(292, 148, s.open) + label(190, 278, 'Весы «Грамм»', '#aeb8cc', 11);
+    },
+    // Будильник «Тик-Так»: круглый корпус, цифры дисплея, два звонка, подсветка
+    clock(s) {
+      const lit = ((s.leds || {})[4] || 0) > 0.3, bl = ((s.leds || {})[9] || 0) > 0.3, ring = !!(s.bz || {})[7];
+      let o = `<ellipse cx="190" cy="266" rx="110" ry="8" fill="#000" opacity=".35"/><g transform="translate(0 ${ring ? 0 : 0})"><circle cx="124" cy="40" r="22" fill="#cfd6e2" stroke="#6a7180" stroke-width="3"/><circle cx="256" cy="40" r="22" fill="#cfd6e2" stroke="#6a7180" stroke-width="3"/>${ring ? '<circle cx="124" cy="40" r="34" class="rp-wave" fill="none" stroke="#ffd166" stroke-width="3"/><circle cx="256" cy="40" r="34" class="rp-wave" fill="none" stroke="#ffd166" stroke-width="3"/>' : ''}</g>`;
+      o += `<g filter="url(#ra-ds)"><circle cx="190" cy="150" r="104" fill="#d4372f" stroke="#7a1410" stroke-width="4"/><circle cx="190" cy="150" r="86" fill="${bl ? '#26406a' : '#0d0f14'}" stroke="#050607" stroke-width="3"/></g>`;
+      o += lit ? `<text x="190" y="166" text-anchor="middle" font-size="46" font-weight="700" fill="#ff5a4a" font-family="monospace" class="rp-glow" data-b="1" opacity=".9">12:34</text>` : '';
+      o += `<circle cx="190" cy="196" r="5" fill="${ring ? '#ffd166' : '#4a3a14'}"/><rect x="154" y="248" width="14" height="14" fill="#7a1410"/><rect x="212" y="248" width="14" height="14" fill="#7a1410"/>`;
+      return o + rocker(190, 124, s.pw, 36) + screw(120, 104, s.open) + screw(260, 104, s.open) + screw(120, 214, s.open) + screw(260, 214, s.open) + label(190, 280, 'Будильник «Тик-Так»', '#aeb8cc', 11);
+    },
+    // Аудиоколонка «Бум»: корпус с большим динамиком и пищалкой, индикатор питания
+    speaker(s) {
+      const lit = ((s.leds || {})[5] || 0) > 0.3, wf = !!(s.bz || {})[8], tw = !!(s.bz || {})[11];
+      let o = `<ellipse cx="190" cy="266" rx="100" ry="8" fill="#000" opacity=".35"/><g filter="url(#ra-ds)"><rect x="104" y="12" width="172" height="248" rx="14" fill="url(#ra-bk)" stroke="#050607" stroke-width="3"/></g>`;
+      o += `<circle cx="190" cy="68" r="28" fill="#0e1014" stroke="#3a3f4b" stroke-width="4"/><circle cx="190" cy="68" r="10" fill="#555c6b"/>${tw ? '<circle cx="190" cy="68" r="34" class="rp-wave" fill="none" stroke="#9fd0ff" stroke-width="3"/>' : ''}`;
+      o += `<circle cx="190" cy="162" r="62" fill="#0e1014" stroke="#3a3f4b" stroke-width="5"/><circle cx="190" cy="162" r="44" fill="#1a1d24" stroke="#2c3340" stroke-width="3"/><circle cx="190" cy="162" r="14" fill="#555c6b"/>${wf ? '<circle cx="190" cy="162" r="66" class="rp-wave" fill="none" stroke="#9fd0ff" stroke-width="4"/><circle cx="190" cy="162" r="66" class="rp-wave w2" fill="none" stroke="#9fd0ff" stroke-width="4"/>' : ''}`;
+      o += `<circle cx="256" cy="26" r="4" fill="${lit ? '#4aa3ff' : '#14283a'}" ${lit ? 'class="rp-glow" data-b="1"' : ''}/>`;
+      return o + rocker(190, 240, s.pw, 36) + screw(118, 26, s.open) + screw(262, 26, s.open) + screw(118, 246, s.open) + screw(262, 246, s.open) + label(190, 278, 'Колонка «Бум»', '#aeb8cc', 11);
+    },
+    // Игровая приставка «Космо»: низкий корпус с лотком диска, решёткой вентилятора и индикаторами
+    console(s) {
+      const sp = s.sp || {}, on = ((s.leds || {})[5] || 0) > 0.3, pad = ((s.leds || {})[10] || 0) > 0.3;
+      let o = `<ellipse cx="190" cy="250" rx="150" ry="9" fill="#000" opacity=".35"/><g filter="url(#ra-ds)"><path d="M36 96Q36 64 70 64H310Q344 64 344 96V190Q344 224 310 224H70Q36 224 36 190Z" fill="#e9edf5" stroke="#8a93a4" stroke-width="3"/><path d="M44 96Q44 70 70 70H310Q336 70 336 96" fill="none" stroke="#fff" stroke-width="3" opacity=".7"/></g>`;
+      o += `<g transform="translate(120 134)"><circle r="46" fill="#14161b" stroke="#000" stroke-width="3"/><g class="rp-fan" data-s="${((sp[13] || 0) * 0.8).toFixed(3)}" data-k="13"><circle r="38" fill="url(#ra-disc3)"/><circle r="9" fill="#14161b"/></g></g>`;
+      o += `<g transform="translate(264 134)"><circle r="38" fill="#14161b" stroke="#000" stroke-width="3"/><g class="rp-fan" data-s="${((sp[15] || 0) * 1.2).toFixed(3)}" data-k="15">${[0, 1, 2, 3, 4].map((i) => `<path transform="rotate(${i * 72})" d="M0 0C10 -6 22 -22 6 -32C-4 -26 -4 -10 0 0Z" fill="#5b6575"/>`).join('')}</g></g>`;
+      o += `<circle cx="70" cy="204" r="5" fill="${on ? '#52c5ff' : '#14283a'}" ${on ? 'class="rp-glow" data-b="1"' : ''}/><circle cx="90" cy="204" r="5" fill="${pad ? '#4bd49a' : '#1d3a2c'}" ${pad ? 'class="rp-glow" data-b="1"' : ''}/>${(s.bz || {})[8] ? '<circle cx="190" cy="204" r="16" class="rp-wave" fill="none" stroke="#9fd0ff" stroke-width="3"/>' : ''}`;
+      return o + rocker(310, 204, s.pw, 28) + screw(52, 80, s.open) + screw(328, 80, s.open) + screw(52, 210, s.open) + screw(328, 210, s.open) + label(190, 270, 'Приставка «Космо»', '#aeb8cc', 11);
+    },
+    // 3D-принтер «Кубик»: рама, портал с соплом (светится при нагреве), стол, растущая деталь, вентилятор обдува
+    printer3d(s) {
+      const sp = s.sp || {}, hot = ((s.leds || {})[6] || 0) > 0.3, rd = ((s.leds || {})[8] || 0) > 0.3, run = !!s.pw && (sp[11] || 0) > 0.2;
+      let o = `<ellipse cx="190" cy="262" rx="130" ry="8" fill="#000" opacity=".35"/><g filter="url(#ra-ds)"><rect x="70" y="30" width="240" height="214" rx="8" fill="none" stroke="#2b2f38" stroke-width="10"/><rect x="70" y="228" width="240" height="22" rx="4" fill="url(#ra-bk)" stroke="#050607" stroke-width="2"/></g>`;
+      o += `<rect x="76" y="${run ? 70 : 78}" width="228" height="10" fill="#8f9ab3" stroke="#5b6575"/><g transform="translate(${run ? 220 : 160} ${run ? 92 : 96})"><rect x="-18" y="-12" width="36" height="26" rx="4" fill="#d6313d" stroke="#5a0c12" stroke-width="2"/><path d="M-5 14L0 26L5 14Z" fill="${hot ? '#ff8a3d' : '#8f9ab3'}" ${hot ? 'class="rp-glow" data-b="1"' : ''}/><g transform="translate(-26 2)"><g class="rp-fan" data-s="${((sp[16] || 0) * 1.4).toFixed(3)}" data-k="16"><circle r="9" fill="#14161b"/><path d="M0 0L0 -8M0 0L7 4M0 0L-7 4" stroke="#7a8296" stroke-width="3"/></g></g></g>`;
+      o += `<rect x="130" y="${run ? 160 : 190}" width="120" height="${run ? 40 : 10}" rx="3" fill="#ffc24a" stroke="#a97800" stroke-width="2"/><path d="M130 200H250" stroke="#a97800" stroke-width="3"/><rect x="120" y="212" width="140" height="14" rx="3" fill="#2a3a5c" stroke="#111"/>`;
+      o += `<circle cx="96" cy="48" r="5" fill="${rd ? '#ff4a4a' : '#4a1a1a'}" ${rd ? 'class="rp-glow" data-b="1"' : ''}/>`;
+      return o + rocker(290, 214, s.pw, 26) + screw(62, 24, s.open) + screw(318, 24, s.open) + screw(62, 240, s.open) + screw(318, 240, s.open) + label(190, 280, '3D-принтер «Кубик»', '#aeb8cc', 11);
     },
   };
 

@@ -7,7 +7,7 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "test": "node tests/solver.test.js && node tests/sim.test.js && node tests/lessons.test.js && node tests/digital.test.js && node tests/library.test.js && node tests/camp.test.js && node tests/repair.test.js && node tests/guide.test.js",
+    "test": "node tests/solver.test.js && node tests/sim.test.js && node tests/lessons.test.js && node tests/digital.test.js && node tests/library.test.js && node tests/camp.test.js && node tests/repair.test.js && node tests/guide.test.js && node tests/libextra.test.js",
     "dist": "electron-builder --win nsis --x64",
     "dist:safe": "electron-builder --win nsis --x64 -c.win.signAndEditExecutable=false",
     "pack": "electron-builder --win dir --x64 -c.win.signAndEditExecutable=false"

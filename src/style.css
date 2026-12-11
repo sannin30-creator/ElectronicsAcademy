@@ -494,3 +494,31 @@ select,input[type=number]{background:#0b1626;border-color:#2f4a6c}
 .rp-bt.on{outline:3px solid #ffd166;transform:translateY(-3px);background:linear-gradient(#c98f4c,#8a5a2a)}
 .rp-bhint{flex:1;min-width:180px;font-size:12px;color:#ffe9c0}
 .rp-lring{animation:rpbl 1s infinite}
+/* v2.4: телефон — колонки не растягиваются платой, подсказка переносится */
+.rp-grid>*,.rp-bench>*{min-width:0}
+.rp-stage{min-width:0;max-width:100%}
+.rp-paper,.rp-note{max-width:100%;box-sizing:border-box}
+.mm-hint{white-space:normal;max-width:300px}
+@media(max-width:900px){.rp-mat.board{max-width:100%;box-sizing:border-box}.mm-body{max-width:300px}}
+.rp-mat.board::after{display:none}
+
+/* v2.5: справочные статьи из Мастерской */
+.rp-learn{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:#c9d3e6}.rp-learn b{width:100%}
+.pics figure svg{max-width:100%;height:auto;max-height:110px}
+
+/* v2.6: «Собери схему 3D» */
+.pz-ov{position:fixed;inset:0;z-index:2600;display:flex;flex-direction:column;background:#15110d}
+.pz-bar{display:flex;align-items:center;gap:12px;padding:6px 12px;background:#0f1522;border-bottom:1px solid #2a3447;color:#e8eefc;flex:none}
+.pz-bar span{color:#9fb4d0;font-size:12px;flex:1}
+.pz-frame{flex:1;width:100%;border:0;background:#15110d}
+@media(max-width:700px){.pz-bar span{display:none}.pz-bar b{flex:1}}
+/* v2.6: «в жизни» крупнее (3D-спрайты) */
+.pics figure:last-child svg{max-height:170px}
+
+/* v2.7: 3D-вид платы в реальном режиме */
+.stage.tilt-on{perspective:900px;perspective-origin:50% 40%;touch-action:none;cursor:grab}
+.stage.tilt-on svg#work{pointer-events:none;transform-style:preserve-3d;transition:transform .08s linear;filter:drop-shadow(0 18px 18px rgba(0,0,0,.5))}
+.stage.tilt-on .zoombar #zoomIn,.stage.tilt-on .zoombar #zoomOut,.stage.tilt-on .zoombar #zoomReset{display:none}
+.zoombar button.on{background:#ffb347;color:#241503;border-color:#ffb347}
+.tilt-hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);max-width:92%;background:#1b1308e6;color:#ffd9a0;border:1px solid #8a5a1a;border-radius:12px;padding:8px 12px;font-size:13px;z-index:6;text-align:center;pointer-events:none}
+header .btn.inline{white-space:nowrap}

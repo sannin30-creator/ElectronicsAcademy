@@ -1,7 +1,10 @@
 /* Справочник: компоненты, чтение схем, маркировка и калькуляторы, проверка знаний, прогресс. */
 (function () {
   'use strict';
-  const D = window.LibData, Q = window.LibQuiz, AN = window.LibAnim;
+  const D = window.LibData, Q = window.LibQuiz, AN = window.LibAnim, EX = window.LibExtra || { GROUP: '', ITEMS: [] };
+  // «детали из приборов» живут в том же списке, но в отдельной группе и со своими картинками
+  const GROUPS = D.GROUPS.concat(EX.ITEMS.length ? [EX.GROUP] : []);
+  const ALLC = D.COMPONENTS.concat(EX.ITEMS.map((x) => Object.assign({}, x, { group: D.GROUPS.length, lessons: [], ex: null, anim: x.type, extra: true })));
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fnum = (v, d = 3) => { if (!isFinite(v)) return '—'; const a = Math.abs(v); const p = a >= 100 ? 1 : a >= 10 ? 2 : d; return String(+v.toPrecision(p + (a >= 100 ? 2 : 0))).replace('.', ','); };
@@ -55,22 +58,23 @@
     relay: [{}, { on: true, active: true }], seg7: [{}, { segs: [1, 1, 0, 1, 1, 0, 1], on: true }], bar: [{}, { level: 5, on: true, segs: [1, 1, 1, 1, 1, 0, 0, 0] }],
   };
   function partCard(comp) {
+    if (comp.extra) return `<div class="pics"><figure>${comp.schematic}<figcaption>Условное обозначение на схеме</figcaption></figure><figure>${comp.real}<figcaption>Как выглядит в жизни</figcaption></figure></div>`;
     const st = partStates[comp.type], svg = (m, c) => window.EA.partSvg(comp.type, st ? st[0] : {}, m, c);
     return `<div class="pics"><figure>${svg('schematic', st && st[1])}<figcaption>Условное обозначение на схеме</figcaption></figure><figure>${svg('real', st && st[1])}<figcaption>Как выглядит в жизни</figcaption></figure></div>`;
   }
   function viewComp() {
     const q = search.trim().toLowerCase();
-    const list = D.GROUPS.map((g, gi) => {
-      const items = D.COMPONENTS.filter((c) => c.group === gi && (!q || (NAMES[c.type] || '').toLowerCase().includes(q) || c.what.toLowerCase().includes(q)));
+    const list = GROUPS.map((g, gi) => {
+      const items = ALLC.filter((c) => c.group === gi && (!q || (NAMES[c.type] || '').toLowerCase().includes(q) || c.what.toLowerCase().includes(q)));
       return items.length ? `<h4>${esc(g)}</h4>` + items.map((c) => `<button class="li${cur === c.type ? ' active' : ''}" data-c="${c.type}">${esc(NAMES[c.type])}</button>`).join('') : '';
     }).join('') || '<p class="muted">Ничего не найдено</p>';
     body.innerHTML = `<div class="lib-cols"><aside class="lib-list"><input id="libSearch" placeholder="Поиск детали…" value="${esc(search)}">${list}</aside><section class="lib-main" id="libMain"></section></div>`;
     $('libSearch').oninput = (e) => { search = e.target.value; const p = e.target.selectionStart; viewComp(); const s = $('libSearch'); s.focus(); s.setSelectionRange(p, p); };
     body.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => { cur = b.dataset.c; viewComp(); }; });
-    if (!cur) cur = D.COMPONENTS[0].type;
-    const comp = D.COMPONENTS.find((c) => c.type === cur) || D.COMPONENTS[0];
+    if (!cur) cur = ALLC[0].type;
+    const comp = ALLC.find((c) => c.type === cur) || ALLC[0];
     const lessonsHtml = comp.lessons.length ? `<div class="chips">Уроки: ${comp.lessons.map((id) => `<button class="chip" data-l="${id}">№${id}</button>`).join('')}</div>` : '';
-    const pins = window.Solver.TYPES[comp.type].pins;
+    const pins = comp.extra ? comp.pins : window.Solver.TYPES[comp.type].pins;
     $('libMain').innerHTML = `<h3>${esc(NAMES[comp.type])}</h3>${partCard(comp)}
       <div class="sec"><b>Что это.</b> ${esc(comp.what)}</div><div class="sec"><b>Зачем нужно.</b> ${esc(comp.why)}</div>
       <div class="sec"><b>Как работает.</b> ${esc(comp.how)}</div>
@@ -79,9 +83,10 @@
       <div class="sec"><b>Как читать маркировку и выбирать.</b> ${esc(comp.read)}</div>
       <div class="sec"><b>Выводы.</b> ${pins.map((p) => `<span class="pin">${esc(p)}</span>`).join(' ')}</div>
       <div class="sec bad"><b>Частые ошибки.</b><ul>${comp.mistakes.map((k) => `<li>${esc(k)}</li>`).join('')}</ul></div>
-      <div class="sec rule"><b>Запомни.</b> ${esc(comp.rule)}</div>
-      <div class="actions">${comp.ex ? '<button class="btn primary inline" id="libShow">▶ Показать в симуляторе</button>' : '<span class="muted">Отдельной готовой схемы нет: найди деталь на палитре слева и собери свою.</span>'}${lessonsHtml}</div>`;
+      ${comp.extra ? `<div class="sec"><b>Где встречается.</b> ${comp.apps.map(esc).join(', ')}. Отдельной детали в симуляторе нет: эти компоненты ты увидишь в приборах режима «Мастерская».</div>` : ''}<div class="sec rule"><b>Запомни.</b> ${esc(comp.rule)}</div>
+      <div class="actions">${comp.ex ? '<button class="btn primary inline" id="libShow">▶ Показать в симуляторе</button>' : comp.extra ? '<button class="btn primary inline" id="libWork">🔧 Открыть Мастерскую</button>' : '<span class="muted">Отдельной готовой схемы нет: найди деталь на палитре слева и собери свою.</span>'}${lessonsHtml}</div>`;
     startAnim($('libAnim'), comp);
+    if (comp.extra && $('libWork')) $('libWork').onclick = () => { close(); const b = document.getElementById('repairBtn'); if (b) b.click(); };
     if (comp.ex) $('libShow').onclick = () => { close(); window.EA.loadExample(comp.ex); };
     body.querySelectorAll('[data-l]').forEach((b) => { b.onclick = () => { close(); window.EA.gotoLesson(+b.dataset.l); }; });
     const act = body.querySelector('.li.active'); if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest' });
@@ -233,6 +238,7 @@
 
   // ---------- старт ----------
   D.COMPONENTS.forEach((c) => { NAMES[c.type] = window.Solver.TYPES[c.type].name; });
+  EX.ITEMS.forEach((c) => { NAMES[c.type] = c.name; });
   const btn = $('libBtn'); if (btn) btn.onclick = () => open('comp');
   function openQuiz(id) {
     open('quiz');

@@ -134,7 +134,7 @@ function toSvg(e) {
   return m ? pt.matrixTransform(m.inverse()) : { x: 0, y: 0 };
 }
 const pxUnit = () => { const r = svg.getBoundingClientRect(); return r.width ? (svg.viewBox.baseVal.width || 900) / r.width : 1; }; // размер экранного пикселя в единицах поля
-function hitPin(p, r = ui.touch ? Math.max(26, 24 * pxUnit()) : 13) {
+function hitPin(p, r = ui.touch ? 24 * pxUnit() : 13) { // r — радиус в единицах поля; на касании 24 экранных пикселя
   let best = null, bd = r;
   for (const it of state.items) for (let i = 0; i < pinCount(it); i++) {
     if (hiddenPin(it, i)) continue;
@@ -144,10 +144,11 @@ function hitPin(p, r = ui.touch ? Math.max(26, 24 * pxUnit()) : 13) {
   return best;
 }
 function hitItem(p) {
+  const tw = ui.touch ? 18 * pxUnit() : 0; // на касании тело детали шире: палец толще курсора
   for (let k = state.items.length - 1; k >= 0; k--) {
     const it = state.items[k];
-    if (it.type === 'ground') { if (Math.abs(p.x - it.x) <= 22 && p.y >= it.y - 24 && p.y <= it.y + 14) return it; }
-    else if (Math.abs(p.x - it.x) <= 42 && Math.abs(p.y - it.y) <= 28) return it;
+    if (it.type === 'ground') { if (Math.abs(p.x - it.x) <= Math.max(22, tw) && p.y >= it.y - Math.max(24, tw) && p.y <= it.y + Math.max(14, tw * 0.7)) return it; }
+    else if (Math.abs(p.x - it.x) <= Math.max(42, tw) && Math.abs(p.y - it.y) <= Math.max(28, tw)) return it;
   }
   return null;
 }
@@ -677,11 +678,11 @@ function draw() {
       const flipped = it.flip && it.type !== 'ground';
       const body = Real.symbol(it, c);
       o += `<g transform="translate(${it.x} ${it.y})">${sel ? '<rect x="-44" y="-34" width="88" height="68" rx="10" fill="#52c5ff" fill-opacity=".12" stroke="#2b8fd0" stroke-width="2" stroke-dasharray="5 4"/>' : ''}${flipped ? `<g transform="scale(-1,1)">${body}</g>` : body}</g>`;
-      o += `<text x="${it.x}" y="${top}" text-anchor="middle" fill="#1f2d40" font-size="12" font-weight="700">${esc(it.ref)}</text>`;
+      o += `<text x="${it.x}" y="${top}" text-anchor="middle" fill="#fff" font-size="12" font-weight="700" stroke="#0b2f17" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${esc(it.ref)}</text>`;
       const infoR = it.type === 'resistor' || it.type === 'switch' || it.type === 'battery' || it.type === 'voltmeter' || it.type === 'capacitor' || it.type === 'opamp' ? '' : itemInfo(it, c);
-      if (infoR) o += `<text x="${it.x}" y="${it.y + bot + (it.type === 'switch' ? 10 : 0)}" text-anchor="middle" fill="#3a4a60" font-size="11">${esc(infoR)}</text>`;
-      if (it.type === 'resistor') o += `<text x="${it.x}" y="${it.y + 26}" text-anchor="middle" fill="#3a4a60" font-size="11">${esc(S.fmtR(it.value))}</text>`;
-      if (report.flowing && it.type !== 'ground' && Math.abs(c.i) > S.FLOW_A && it.type !== 'switch' && it.type !== 'voltmeter') o += `<text x="${it.x}" y="${it.y + bot + 13 + (it.type === 'switch' ? 10 : 0)}" text-anchor="middle" fill="#1b7a55" font-size="10" font-weight="600">${S.fmtV(c.v)} · ${S.fmtA(Math.abs(c.i))}</text>`;
+      if (infoR) o += `<text x="${it.x}" y="${it.y + bot + (it.type === 'switch' ? 10 : 0)}" text-anchor="middle" fill="#eaf6ee" font-size="11" stroke="#0b2f17" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${esc(infoR)}</text>`;
+      if (it.type === 'resistor') o += `<text x="${it.x}" y="${it.y + 26}" text-anchor="middle" fill="#eaf6ee" font-size="11" stroke="#0b2f17" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${esc(S.fmtR(it.value))}</text>`;
+      if (report.flowing && it.type !== 'ground' && Math.abs(c.i) > S.FLOW_A && it.type !== 'switch' && it.type !== 'voltmeter') o += `<text x="${it.x}" y="${it.y + bot + 13 + (it.type === 'switch' ? 10 : 0)}" text-anchor="middle" fill="#caffd9" font-size="10" font-weight="600" stroke="#0b2f17" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${S.fmtV(c.v)} · ${S.fmtA(Math.abs(c.i))}</text>`;
       for (let i = 0; i < pinCount(it); i++) {
         if (hiddenPin(it, i)) continue;
         const p = pinPos(it, i), act = (ui.pending && ui.pending.id === it.id && ui.pending.pin === i) || (ui.wiring && ui.wiring.from.id === it.id && ui.wiring.from.pin === i);
@@ -829,7 +830,10 @@ svg.addEventListener('pointerdown', (e) => {
   const p = toSvg(e);
   ui.mouse = p;
   try { svg.setPointerCapture(e.pointerId); } catch (err) { /* не критично */ }
-  const pin = hitPin(p);
+  // пальцем: сначала узкий радиус контакта (иначе широкая зона контакта перекрывает тело детали и её не сдвинуть),
+  // затем деталь, и только потом широкая зона контакта по пустому месту
+  let pin = ui.touch && !ui.pending ? hitPin(p, 14 * pxUnit()) : hitPin(p);
+  if (ui.touch && !pin && !ui.pending && !hitItem(p)) pin = hitPin(p);
   if (ui.deleteMode) {
     const it = hitItem(p) || null;
     if (it) deleteItem(it.id);
@@ -907,6 +911,9 @@ function zoomAt(cx, cy, k) { // (cx,cy) — точка в координатах
 const touches = new Map(); let pinch = null;
 svg.addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'touch') return;
+  // «зависшие» пальцы (браузер потерял pointerup) больше не держат захват: убираем их, иначе все касания принимаются за щипок
+  for (const id of [...touches.keys()]) { let held = false; try { held = svg.hasPointerCapture(id); } catch (err) { held = false; } if (!held) touches.delete(id); }
+  if (touches.size < 2) pinch = null;
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (touches.size === 2) { // второй палец: отменяем начатое перетаскивание и начинаем щипок
     ui.drag = null; ui.wiring = null; ui.pan = null;
@@ -933,6 +940,10 @@ svg.addEventListener('pointermove', (e) => {
   const was = touches.size; touches.delete(e.pointerId);
   if (was >= 2) { if (touches.size < 2) pinch = null; e.stopImmediatePropagation(); }
 }, true));
+// страховка: если браузер потерял pointerup/pointercancel, «зависший» палец не должен блокировать все следующие касания
+function syncTouches(e) { if (!e.touches || e.touches.length === 0) { touches.clear(); pinch = null; ui.pan = null; } }
+['touchend', 'touchcancel'].forEach((n) => window.addEventListener(n, syncTouches, { passive: true, capture: true }));
+window.__dbgTouch = () => ({ touches: touches.size, pinch: !!pinch, drag: !!ui.drag, wiring: !!ui.wiring, pan: !!ui.pan });
 svg.addEventListener('wheel', (e) => {
   if (!e.ctrlKey) return;
   e.preventDefault(); const c = toSvg(e); zoomAt(c.x, c.y, e.deltaY < 0 ? 1.15 : 1 / 1.15);
@@ -967,10 +978,39 @@ $('deleteMode').onclick = toggleDelete;
 $('clear').onclick = () => { if (!state.items.length) return; pushHistory(); state = { items: [], wires: [], nextId: 1 }; ui.sel = null; recompute(); renderProps(); };
 $('run').onclick = () => { const st = $('status'); st.classList.remove('flash'); void st.offsetWidth; st.classList.add('flash'); };
 $('reset').onclick = () => { pushHistory(); state.items.forEach((i) => { if (i.type === 'switch') i.on = false; }); recompute(); renderProps(); };
+const tilt = { on: false, rx: 52, rz: -28, k: 1 };
+function applyTilt() {
+  const st = svg.parentNode, h = $('tiltHint');
+  const on = tilt.on && ui.mode === 'real';
+  st.classList.toggle('tilt-on', on);
+  svg.style.transform = on ? `rotateX(${tilt.rx}deg) rotateZ(${tilt.rz}deg) scale(${tilt.k})` : '';
+  if (h) h.hidden = !on;
+  $('tilt3d').hidden = ui.mode !== 'real'; $('topView').hidden = !on;
+  $('tilt3d').classList.toggle('on', on);
+}
+function setTilt(on) { tilt.on = on; if (on) { tilt.rx = 52; tilt.rz = -28; tilt.k = 1; } applyTilt(); }
+$('tilt3d').onclick = () => setTilt(!tilt.on);
+$('topView').onclick = () => setTilt(false);
+(() => {
+  const st = svg.parentNode; const pts = new Map(); let last = null, d0 = 0, k0 = 1;
+  st.addEventListener('pointerdown', (e) => { if (!tilt.on || e.target.closest('.zoombar')) return; st.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); last = [e.clientX, e.clientY]; if (pts.size === 2) { const a = [...pts.values()]; d0 = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); k0 = tilt.k; } e.preventDefault(); });
+  st.addEventListener('pointermove', (e) => {
+    if (!tilt.on || !pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size >= 2) { const a = [...pts.values()]; const d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); if (d0) tilt.k = Math.max(0.5, Math.min(2.2, k0 * d / d0)); }
+    else if (last) { tilt.rz += (e.clientX - last[0]) * 0.4; tilt.rx = Math.max(8, Math.min(80, tilt.rx - (e.clientY - last[1]) * 0.3)); }
+    last = [e.clientX, e.clientY]; applyTilt();
+  });
+  const up = (e) => { pts.delete(e.pointerId); last = pts.size ? [...pts.values()][0] : null; };
+  st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+  st.addEventListener('wheel', (e) => { if (!tilt.on) return; e.preventDefault(); tilt.k = Math.max(0.5, Math.min(2.2, tilt.k * (e.deltaY < 0 ? 1.1 : 0.9))); applyTilt(); }, { passive: false });
+})();
 function setMode(m) {
   ui.mode = m;
   $('breadboard').classList.toggle('active', m === 'real'); $('schematic').classList.toggle('active', m !== 'real');
   try { localStorage.setItem('ea_view', m); } catch (err) { /* не критично */ }
+  if (m !== 'real') tilt.on = false;
+  applyTilt();
   draw();
 }
 $('schematic').onclick = () => setMode('schematic');

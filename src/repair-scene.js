@@ -2,7 +2,7 @@
    Всё нарисовано кодом (SVG/HTML), оригинальные рисунки. */
 (function (root) {
   'use strict';
-  const ACC = { cassette: '#4aa3ff', tape: '#c88b3a', cd: '#9a7bff', tetris: '#ffc24a', joystick: '#e0353f', blender: '#4bd49a', printer: '#8f9ab3', monitor: '#52c5ff', radio: '#d98a3a', tv: '#5aa0ff', flash: '#ff8a3d', tester: '#3da5ff', fan: '#4bd49a', night: '#9a7bff', supply5: '#ff5a6a', thermofan: '#ffc24a' };
+  const ACC = { cassette: '#4aa3ff', tape: '#c88b3a', cd: '#9a7bff', tetris: '#ffc24a', joystick: '#e0353f', blender: '#4bd49a', printer: '#8f9ab3', monitor: '#52c5ff', radio: '#d98a3a', tv: '#5aa0ff', flash: '#ff8a3d', tester: '#3da5ff', fan: '#4bd49a', night: '#9a7bff', supply5: '#ff5a6a', thermofan: '#ffc24a', headphones: '#4aa3ff', mixer: '#e0508a', kettle: '#ff8a3d', scales: '#52c5ff', clock: '#ff6978', speaker: '#4aa3ff', console: '#9a7bff', printer3d: '#ffc24a' };
   const acc = (k) => ACC[k] || '#ff8a3d';
   const rnd = (seed) => { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; };
 

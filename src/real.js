@@ -58,6 +58,7 @@
   }
 
   const defs = () => `<filter id="shd" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="1.5" dy="3" stdDeviation="2" flood-color="#000" flood-opacity=".35"/></filter>
+    <filter id="spr-dim"><feColorMatrix type="matrix" values=".45 0 0 0 0  0 .45 0 0 0  0 0 .45 0 0  0 0 0 1 0"/></filter><filter id="spr-warm"><feColorMatrix type="matrix" values="1.1 0 0 0 .05  0 1.05 0 0 .04  0 0 .85 0 0  0 0 0 1 0"/></filter><filter id="spr-blue"><feColorMatrix type="hueRotate" values="215"/></filter><filter id="spr-bluedim"><feColorMatrix type="hueRotate" values="215"/><feColorMatrix type="matrix" values=".45 0 0 0 0  0 .45 0 0 0  0 0 .45 0 0  0 0 0 1 0"/></filter>
     <linearGradient id="gBeige" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1d9a8"/><stop offset=".55" stop-color="#d9b98a"/><stop offset="1" stop-color="#b8936a"/></linearGradient>
     <linearGradient id="gBat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4f78"/><stop offset="1" stop-color="#1c2840"/></linearGradient>
     <linearGradient id="gCap" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a63b8"/><stop offset=".4" stop-color="#4b86d8"/><stop offset="1" stop-color="#173e7c"/></linearGradient>
@@ -75,7 +76,7 @@
     return '';
   }
 
-  function symbol(it, c) {
+  function symbolFlat(it, c) {
     const flip = !!it.flip;
     const T = (x, y, str, size, fill, anchor, extra) => `<g transform="translate(${x} ${y})${flip ? ' scale(-1,1)' : ''}${extra || ''}"><text fill="${fill || '#fff'}" font-size="${size || 10}" font-weight="700" text-anchor="${anchor || 'middle'}">${str}</text></g>`;
     const wire = (d, col) => `<path d="${d}" stroke="#6b7384" stroke-width="4.6" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${col || '#e6eaf1'}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
@@ -260,12 +261,69 @@
     return s;
   }
 
+  // ---------- 3D-спрайты деталей (из игры «Собери схему») ----------
+  const lead2 = (d) => `<path d="${d}" stroke="#6b7384" stroke-width="4.6" fill="none" stroke-linecap="round"/><path d="${d}" stroke="#e6eaf1" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+  function spriteSymbol(it, c) {
+    const SP = root.RealSprites; if (!SP) return null;
+    const flip = !!it.flip;
+    const T = (x, y, str, size, fill, anchor, extra) => `<g transform="translate(${x} ${y})${flip ? ' scale(-1,1)' : ''}${extra || ''}"><text fill="${fill || '#fff'}" font-size="${size || 10}" font-weight="700" text-anchor="${anchor || 'middle'}">${str}</text></g>`;
+    const CHAR = '<ellipse rx="17" ry="12" fill="#17110d" opacity=".82"/><path d="M-11-4l6 5-3 6M7-8l-4 8 6 4" stroke="#6b4426" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="-3" cy="2" r="2" fill="#ff6a2b" opacity=".8"/>';
+    const burnt = c && c.burnt ? CHAR : '';
+    const sh = (im) => `<g filter="url(#shd)">${im}</g>`;
+    switch (it.type) {
+      case 'resistor': {
+        const im = SP.img('res_' + SP.fmt(it.value)); if (!im) return null;
+        const hot = c && c.burnt, heat = c && c.power ? Math.max(0, Math.min(1, (c.power - 0.08) / 0.15)) : 0;
+        return sh(im) + (hot ? CHAR : (heat > 0.05 ? `<ellipse rx="30" ry="11" fill="#ff5a2b" opacity="${(0.15 + 0.5 * heat).toFixed(2)}"/>` : ''));
+      }
+      case 'battery': {
+        const k = SP.keyOf('battery', it), im = SP.img(k); if (!im) return null;
+        return lead2('M-50 0H-30M30 0H50') + sh(im) + T(-31, 17, '+', 10, '#ff9aa5');
+      }
+      case 'switch': return sh(SP.img(it.on ? 'sw_on' : 'sw_off'));
+      case 'lamp': {
+        const b = c ? c.brightness : 0, on = b > 0.02, k = Math.min(1, Math.sqrt(b));
+        return (on ? `<circle cy="-8" r="${28 + 16 * k}" fill="url(#gl-lamp)" opacity="${Math.min(1, 0.4 + k)}"/>` : '') + sh(SP.img(on ? 'lamp_on' : 'lamp_off', on ? ' filter="url(#spr-warm)"' : '')) + (c && c.burnt ? CHAR : '');
+      }
+      case 'led': {
+        const col = it.color || 'red', on = c && c.on, br = c && c.brightness !== undefined ? c.brightness : 1;
+        const key = col === 'green' ? 'led_g' : col === 'yellow' ? 'led_y' : 'led_r', fl = col === 'blue' ? 'url(#spr-blue)' : on ? '' : 'url(#spr-dim)';
+        const hue = col === 'blue' ? (on ? '' : '') : '';
+        const im = SP.img(key, fl ? ` filter="${col === 'blue' && !on ? 'url(#spr-bluedim)' : fl}"` : '');
+        return (on ? `<circle cy="-12" r="${30 + 16 * br}" fill="url(#gl-${col})" opacity="${0.45 + 0.55 * br}"/>` : '') + sh(im) + burnt + hue;
+      }
+      case 'buzzer': {
+        const snd = c ? c.sound || 0 : 0;
+        return (snd > 0.02 ? [0, 1, 2].map((k) => `<path class="fx-wave" data-k="${k}" d="M${24 + k * 8} -${8 + k * 5}Q${30 + k * 8} 0 ${24 + k * 8} ${8 + k * 5}" stroke="#ffd166" stroke-width="2.5" fill="none" stroke-linecap="round"/>`).join('') : '') +
+          sh(SP.img('buzz')) + T(-26, 14, '+', 11, '#ff9aa5') + burnt;
+      }
+      case 'diode': return sh(SP.img('dio')) + burnt;
+      case 'ldr': {
+        const l = it.light === undefined ? 0.5 : it.light;
+        return sh(SP.img('photo')) + sunSvg(l, -30, -34);
+      }
+      case 'capacitor': return sh(SP.img('cap')) + T(0, 18, esc(it.value + 'µ'), 9, '#cfe0ff') + burnt;
+      case 'npn': {
+        const sat = c && c.mode === 'sat', act = c && c.mode === 'act', ring = sat ? '#4bd49a' : act ? '#ffd166' : 'transparent';
+        return `<circle cx="4" r="29" fill="none" stroke="${ring}" stroke-width="2.5" opacity=".9"/>` + sh(SP.img('npn')) + T(-28, -6, 'B', 8, '#cfe0ff') + T(34, -24, 'C', 8, '#cfe0ff') + T(34, 38, 'E', 8, '#cfe0ff') + burnt;
+      }
+    }
+    return null;
+  }
+  function symbol(it, c) { let r = null; try { r = spriteSymbol(it, c); } catch (e) { r = null; } return r !== null ? r : symbolFlat(it, c); }
+
+  // тёмный верстак и зелёная печатная плата с золотыми контактными площадками (как в игре «Собери схему»)
   function background(W, H) {
-    let holes = '';
-    for (let x = 52; x < W - 40; x += 14) for (let y = 64; y < H - 56; y += 14) holes += `<rect x="${x}" y="${y}" width="3.5" height="3.5" rx=".8" fill="#b4ab94"/>`;
-    return `<rect width="${W}" height="${H}" fill="#2a3446"/><rect x="18" y="14" width="${W - 36}" height="${H - 28}" rx="16" fill="#ede7d6" stroke="#bdb4a0" stroke-width="3"/>` +
-      `<g opacity=".8">${holes}</g><path d="M40 34H${W - 40}" stroke="#e5384a" stroke-width="3"/><path d="M40 ${H - 34}H${W - 40}" stroke="#3d8bfd" stroke-width="3"/>` +
-      `<text x="${W / 2}" y="${H - 16}" text-anchor="middle" fill="#5a6678" font-size="11">Красный провод — «+» источника · чёрный — «−» и земля · остальные цвета — разные узлы цепи</text>`;
+    let pads = '', grain = '';
+    for (let x = 58; x < W - 40; x += 40) for (let y = 70; y < H - 50; y += 40) pads += `<circle cx="${x}" cy="${y}" r="7.5" fill="#d9b24c" stroke="#7a5d14" stroke-width="1"/><circle cx="${x}" cy="${y}" r="3" fill="#0d3a1c"/>`;
+    for (let y = 4; y < H; y += 11) grain += `<path d="M0 ${y}Q${W / 4} ${y + 3} ${W / 2} ${y}T${W} ${y}" stroke="#000" stroke-opacity="${(0.05 + 0.05 * ((y / 11) % 3)).toFixed(2)}" stroke-width="2" fill="none"/>`;
+    const mh = [[34, 30], [W - 34, 30], [34, H - 30], [W - 34, H - 30]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="11" fill="#d9b24c" stroke="#7a5d14" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="5" fill="#10130f"/>`).join('');
+    return `<defs><linearGradient id="rbWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2118"/><stop offset="1" stop-color="#15110d"/></linearGradient><linearGradient id="rbPcb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#26a04f"/><stop offset=".55" stop-color="#1b8240"/><stop offset="1" stop-color="#146a33"/></linearGradient></defs>` +
+      `<rect width="${W}" height="${H}" fill="url(#rbWood)"/><g>${grain}</g>` +
+      `<rect x="20" y="22" width="${W - 36}" height="${H - 28}" rx="14" fill="#000" opacity=".45"/><rect x="18" y="14" width="${W - 36}" height="${H - 28}" rx="14" fill="#0e4a24"/>` +
+      `<rect x="18" y="14" width="${W - 36}" height="${H - 32}" rx="14" fill="url(#rbPcb)" stroke="#5fd18a" stroke-opacity=".5" stroke-width="2"/>` +
+      `<path d="M40 ${H / 2}H${W - 40}M${W / 2} 40V${H - 52}" stroke="#2e9c58" stroke-opacity=".45" stroke-width="1" stroke-dasharray="2 8"/><g>${pads}</g>${mh}` +
+      `<text x="${W / 2}" y="${H - 22}" text-anchor="middle" fill="#e9f7ee" fill-opacity=".8" font-size="11">Красный провод — «+» источника · чёрный — «−» и земля · остальные цвета — разные узлы</text>`;
   }
 
   function esc(s) { return String(s).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m])); }

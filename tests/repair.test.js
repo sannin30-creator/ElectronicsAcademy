@@ -26,5 +26,15 @@ for (const o of R.ORDERS.filter((x) => x.faults.every((f) => f.clue === 'cold'))
   const dev = R.DEVICES[o.dev], job = R.makeJob(o); ok(!R.runTests(dev, job).pass, o.id + ' cold fails');
   o.faults.forEach((f) => ok(R.resolder(dev, job, f.i).fixed, o.id + ' resolder fixes')); ok(R.runTests(dev, job).pass, o.id + ' passes after resolder');
 }
+// женские версии реплик заказчиц
+{
+  const ids = new Set(R.ORDERS.map((o) => o.id));
+  for (const k of Object.keys(R.SAY_F)) { if (!ids.has(k)) ok(false, 'SAY_F: нет заказа ' + k); if (R.SAY_F[k] === R.ORDERS.find((o) => o.id === k).say) ok(false, 'SAY_F совпадает: ' + k); }
+  // заказчица не должна «говорить» мужскими формами о себе
+  for (const o of R.ORDERS) { const c = R.clientOf(o); if (c[2] !== 'f') continue; const s = R.sayOf(o); if (/(^|[^а-яё])(купил|менял|замкнул|проверял|проверил|нажал|ловил|взял|уронил|слушал|поставил|перепутал|мял)(?![а-яё])/i.test(s)) ok(false, 'мужская форма у заказчицы: ' + o.id + ' — ' + s); }
+  console.log('repair: женские реплики OK');
+}
+
 console.log(fails ? fails + ' repair failures' : 'repair: ' + R.ORDERS.length + ' orders OK');
 process.exit(fails ? 1 : 0);
+

@@ -25,6 +25,7 @@
   const ambient = (z) => { if (window.Sound) Sound.update(z || amb); };
   let tool = 'meter', screwsIn = 4, inBoard = false, layout = {}, asmN = 0, asmP = [], looked = false, shakeZone = false;
   const dtype = (idx) => dev.items[idx][0];
+  const o0 = () => job.order;
   const refOf = (idx) => R.refs(dev)[idx];
   const pinCount = (idx) => (window.Solver.TYPES[dtype(idx)].pins || ['A', 'B']).length;
   const money = (n) => '🪙 ' + n;
@@ -52,7 +53,7 @@
       h += `<h3 class="rp-tier">${['', 'Простые приборы', 'Моторчики и диоды', 'Схемы с транзистором', 'Радио и сложные устройства', 'Бытовая техника и оргтехника'][tier]}${locked ? ` <span class="rp-lock">🔒 нужно заказов: ${need}</span>` : ''}</h3><div class="rp-orders">`;
       list.forEach((o, k) => {
         const d = R.DEVICES[o.dev], c = R.CLIENTS[(R.ORDERS.indexOf(o)) % R.CLIENTS.length], dn = st.done[o.id];
-        h += `<div class="rp-order${locked ? ' locked' : ''}${dn ? ' done' : ''}"><div class="rp-who">${c[1]}</div><div class="rp-ob"><b>${esc(o.title)}</b><small>${d.icon} ${esc(d.name)} · ${esc(c[0])}</small><p>«${esc(o.say)}»</p><div class="rp-pay">${money(o.pay)} ${dn ? '<span class="rp-st">' + '★'.repeat(dn.stars) + '☆'.repeat(3 - dn.stars) + '</span>' : ''}${o.faults.length > 1 ? ' · <span class="rp-two">несколько поломок</span>' : ''}</div></div><button class="btn inline" data-act="take" data-id="${o.id}" ${locked ? 'disabled' : ''}>${dn ? 'Ещё раз' : 'Взять'}</button></div>`;
+        h += `<div class="rp-order${locked ? ' locked' : ''}${dn ? ' done' : ''}"><div class="rp-who">${c[1]}</div><div class="rp-ob"><b>${esc(o.title)}</b><small>${d.icon} ${esc(d.name)} · ${esc(c[0])}</small><p>«${esc(R.sayOf(o))}»</p><div class="rp-pay">${money(o.pay)} ${dn ? '<span class="rp-st">' + '★'.repeat(dn.stars) + '☆'.repeat(3 - dn.stars) + '</span>' : ''}${o.faults.length > 1 ? ' · <span class="rp-two">несколько поломок</span>' : ''}</div></div><button class="btn inline" data-act="take" data-id="${o.id}" ${locked ? 'disabled' : ''}>${dn ? 'Ещё раз' : 'Взять'}</button></div>`;
       });
       h += '</div>';
     });
@@ -72,25 +73,26 @@
   function takeOrder(id) {
     const o = R.ORDERS.find((x) => x.id === id); if (!o) return;
     dev = R.DEVICES[o.dev]; job = R.makeJob(o); tool = 'meter'; screwsIn = 4; inBoard = false; layout = {}; asmN = 0; asmP = []; looked = false; caseOpen = false; board = 0; mode = 'V'; blackSel = false; probe = { red: null, black: null }; first = null; reading = null; popup = null; logs = []; ang = {};
-    msg = 'Клиент: «' + o.say + '»'; (dev.env || []).forEach((e) => { job.env[e.item] = { [e.prop]: e.val }; });
+    msg = (R.clientOf(o)[2] === 'f' ? 'Клиентка' : 'Клиент') + ': «' + R.sayOf(o) + '»'; (dev.env || []).forEach((e) => { job.env[e.item] = { [e.prop]: e.val }; });
     view = 'bench'; simNow(); render(); sfx('ok'); startLoop();
   }
 
   const devKey = () => Object.keys(R.DEVICES).find((k) => R.DEVICES[k] === dev);
-  const MASK_BY = { flash: ['green'], tester: ['blue'], fan: ['green'], night: ['black', 'purple'], supply5: ['red'], thermofan: ['blue', 'green'], radio: ['green', 'red'], tv: ['blue', 'purple', 'black'], cassette: ['blue'], tape: ['green', 'black'], cd: ['red', 'blue', 'green'], tetris: ['green', 'purple'], joystick: ['black'], blender: ['purple', 'red'], printer: ['green', 'blue', 'black'], monitor: ['black', 'blue', 'purple'] };
+  const MUSIC_DEVS = ['radio', 'tv', 'cassette', 'tape', 'cd', 'headphones', 'speaker', 'console'];
+  const MASK_BY = { flash: ['green'], tester: ['blue'], fan: ['green'], night: ['black', 'purple'], supply5: ['red'], thermofan: ['blue', 'green'], radio: ['green', 'red'], tv: ['blue', 'purple', 'black'], cassette: ['blue'], tape: ['green', 'black'], cd: ['red', 'blue', 'green'], tetris: ['green', 'purple'], joystick: ['black'], blender: ['purple', 'red'], printer: ['green', 'blue', 'black'], monitor: ['black', 'blue', 'purple'], headphones: ['blue'], mixer: ['purple', 'red'], kettle: ['red', 'black'], scales: ['green'], clock: ['red', 'purple'], speaker: ['black', 'blue'], console: ['purple', 'blue', 'black'], printer3d: ['red', 'green', 'black'] };
   function exteriorSvg() {
-    const st = { pw: job.powered, open: caseOpen, b: 0, col: '#ffd166', speed: 0, k: 0, buzz: false, volts: 0, lightOn: true };
+    const st = { pw: job.powered, open: caseOpen, b: 0, col: '#ffd166', speed: 0, k: 0, buzz: false, volts: 0, lightOn: true, sp: {}, bz: {}, env: job.env || {} };
     dev.outside.forEach((p) => {
       const t = dtype(p.i), cc = R.compOf(dev, job, p.i, res);
       if (t === 'led' || t === 'lamp') { st.b = Math.min(1, cc.brightness || 0); st.col = (window.Solver.LED_COLORS[(job.props[p.i] || {}).color || dev.items[p.i][1].color] || { hex: '#ffd166' }).hex; }
-      else if (t === 'motor') { st.speed = cc.speed || 0; st.k = p.i; }
-      else if (t === 'buzzer') st.buzz = !!cc.on;
+      else if (t === 'motor') { st.speed = cc.speed || 0; st.k = p.i; st.sp[p.i] = cc.speed || 0; }
+      else if (t === 'buzzer') { st.buzz = !!cc.on; st.bz[p.i] = !!cc.on; }
       else if (t === 'voltmeter') st.volts = cc.v || 0;
       else if (t === 'ldr') st.lightOn = ((job.env[p.i] || {}).light === undefined ? 0.5 : (job.env[p.i] || {}).light) > 0.4;
     });
     const k = devKey(), lb = (i) => Math.min(1, (R.compOf(dev, job, i, res).brightness) || 0);
-    st.leds = {}; dev.outside.forEach((p) => { if (dtype(p.i) === 'led') st.leds[p.i] = lb(p.i); });
-    amb = { buzz: !!(job.powered && st.buzz && !['radio', 'tv', 'cassette', 'tape', 'cd'].includes(k)), motor: job.powered ? Math.abs(st.speed) : 0, radio: !!(job.powered && st.buzz && ['radio', 'tv', 'cassette', 'tape', 'cd'].includes(k)), tv: (k === 'tv' || k === 'monitor') && job.powered && Object.values(st.leds).some((v) => v > 0.3) ? 1 : 0 };
+    st.leds = {}; dev.outside.forEach((p) => { if (['led', 'lamp'].includes(dtype(p.i))) st.leds[p.i] = lb(p.i); });
+    amb = { buzz: !!(job.powered && st.buzz && !MUSIC_DEVS.includes(k)), motor: job.powered ? Math.abs(st.speed) : 0, radio: !!(job.powered && st.buzz && MUSIC_DEVS.includes(k)), tv: (k === 'tv' || k === 'monitor') && job.powered && Object.values(st.leds).some((v) => v > 0.3) ? 1 : 0 };
     return window.RepairArt.exterior(k, st);
   }
 
@@ -128,6 +130,10 @@
     return `<div class="rp-mat${inBoard && caseOpen ? ' board' : ''}" id="rpMat">${keys}${inner}${tools}</div>`;
   }
   function todo() {
+    const L = (window.LibExtra && window.LibExtra.LEARN[job.order.dev]) || [], X = window.LibExtra;
+    return todo0() + (L.length ? '<div class="rp-learn"><b>📖 Что почитать об этом приборе:</b>' + L.map((ty) => '<button class="btn inline" data-act="learn" data-ty="' + ty + '">' + esc(X.byType(ty).name) + '</button>').join('') + '</div>' : '');
+  }
+  function todo0() {
     const fixed = job.faults.every((f) => f.fixed);
     return `<div class="rp-note"><h4>Список дел:</h4><div class="rp-td${looked ? ' ok' : ''}">1) Осмотреть прибор снаружи</div><div class="rp-td${caseOpen || job.opened ? ' ok' : ''}">2) Открутить винты (${4 - screwsIn}/4)</div><div class="rp-td${job.measured ? ' ok' : ''}">3) Измерить мультиметром</div><div class="rp-td${fixed ? ' ok' : ''}">4) Найти неисправность и устранить (замена или пайка)</div><div class="rp-td${!caseOpen && job.opened ? ' ok' : ''}">5) Собрать обратно</div><div class="rp-td">6) Сдать работу</div></div>`;
   }
@@ -244,7 +250,7 @@
     const val = cur.value !== undefined ? ' · номинал ' + cur.value : '';
     let h = `<div class="rp-pop"><div class="rp-pophead"><b>${refOf(idx)}</b> · ${esc(window.Solver.TYPES[dtype(idx)].name)}${val}<button class="btn inline" data-act="popx">✕</button></div>`;
     h += `<div class="rp-svg">${EA.partSvg(dtype(idx), cur, 'real', R.compOf(dev, job, idx, res))}</div>`;
-    h += `<p>${f ? esc(clues[f.clue] || clues.none) : esc(clues.none)}</p><button class="btn inline" data-act="resold" data-i="${idx}">🔥 Перепаять выводы (бесплатно)</button><p class="rp-small">Ящик с запчастями — выбери деталь и впаяй её:</p><div class="rp-opts rp-drawer">`;
+    h += `<p>${f ? esc(clues[f.clue] || clues.none) : esc(clues.none)}</p><button class="btn inline" data-act="resold" data-i="${idx}">🔥 Перепаять выводы (бесплатно)</button><button class="btn inline" data-act="info" data-i="${idx}">📖 Что это за деталь?</button><p class="rp-small">Ящик с запчастями — выбери деталь и впаяй её:</p><div class="rp-opts rp-drawer">`;
     R.options(dev, idx).forEach((o, k) => { const pr = { ...R.nominal(dev, idx), ...o.props }; h += `<button class="rp-pcard" data-act="repl" data-i="${idx}" data-k="${k}"><span class="rp-pimg">${EA.partSvg(dtype(idx), pr, 'real', null)}</span><b>${esc(o.label)}</b><small>${money(o.price)}</small></button>`; });
     return h + '</div></div>';
   }
@@ -257,7 +263,7 @@
   }
   function setMsg(m) { msg = m; const e = ov.querySelector('.rp-msg'); if (e) e.textContent = m; }
   function togglePower(on) {
-    job.powered = on === undefined ? !job.powered : on; looked = true; sfx(['tv', 'monitor'].includes(devKey()) ? (job.powered ? 'tvon' : 'tvoff') : ['radio', 'cassette', 'tape', 'cd'].includes(devKey()) && job.powered ? 'tune' : job.powered ? 'power' : 'off'); simNow();
+    job.powered = on === undefined ? !job.powered : on; looked = true; sfx(['tv', 'monitor'].includes(devKey()) ? (job.powered ? 'tvon' : 'tvoff') : MUSIC_DEVS.filter((x) => x !== 'tv').includes(devKey()) && job.powered ? 'tune' : job.powered ? 'power' : 'off'); simNow();
     if (job.powered && !msg.startsWith('💥')) setMsg(describe());
     render();
   }
@@ -373,7 +379,7 @@
     save(); sfx('win'); sfx('coin'); if (window.FX) { FX.confetti(); FX.float('+' + earn + ' 🪙', innerWidth / 2, innerHeight / 3); }
     if (window.Game && Game.refresh) { try { Game.refresh(true); } catch (e) { /* не критично */ } }
     view = 'done'; stop(); head();
-    body.innerHTML = `<div class="rp-win"><div class="rp-bigicon">${dev.icon}</div><h2>Прибор починен!</h2><p class="rp-stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p><p>Клиент доволен. Заработано: <b>${money(earn)}</b></p><div class="rp-sub">Гонорар ${money(job.order.pay)} − запчасти ${money(job.spent)}${job.wasted ? ' − штраф за лишние замены ' + money(job.wasted * 5) : ''}${job.hints ? ' − подсказки ' + money(job.hints * 15) : ''}${stars === 3 ? ' + премия 🪙 20' : ''}${cb ? ' + за чистую плату 🪙 10' : ''}</div><h3>Что было не так</h3><ul class="rp-why">${job.faults.map((f) => `<li><b>${refOf(f.i)}</b>: ${esc(f.desc)}</li>`).join('')}</ul><button class="btn primary" data-act="orders">К заказам</button></div>`;
+    body.innerHTML = `<div class="rp-win"><div class="rp-bigicon">${dev.icon}</div><h2>Прибор починен!</h2><p class="rp-stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p><p>${R.clientOf(job.order)[2] === 'f' ? 'Клиентка довольна' : 'Клиент доволен'}. Заработано: <b>${money(earn)}</b></p><div class="rp-sub">Гонорар ${money(job.order.pay)} − запчасти ${money(job.spent)}${job.wasted ? ' − штраф за лишние замены ' + money(job.wasted * 5) : ''}${job.hints ? ' − подсказки ' + money(job.hints * 15) : ''}${stars === 3 ? ' + премия 🪙 20' : ''}${cb ? ' + за чистую плату 🪙 10' : ''}</div><h3>Что было не так</h3><ul class="rp-why">${job.faults.map((f) => `<li><b>${refOf(f.i)}</b>: ${esc(f.desc)}</li>`).join('')}</ul><button class="btn primary" data-act="orders">К заказам</button></div>`;
   }
   function onClick(e) {
     const t = e.target.closest('[data-act]'); if (!t || busy && t.dataset.act !== 'x') return;
@@ -400,6 +406,8 @@
       if (tool === 'tweez') { sfx('tweezers'); setMsg(refOf(idx) + ': ' + markOf(idx)); return render(); }
       popup = idx; sfx('tick'); return render();
     }
+    if (a === 'info') { const i = +t.dataset.i, ty = (window.LibExtra && window.LibExtra.infoFor(o0().dev, i, dtype(i))) || dtype(i); if (window.Library) window.Library.open('comp', ty); return; }
+    if (a === 'learn') { if (window.Library) window.Library.open('comp', t.dataset.ty); return; }
     if (a === 'popx') { popup = null; return render(); }
     if (a === 'repl') return replacePart(+t.dataset.i, +t.dataset.k);
     if (a === 'resold') return resoldPart(+t.dataset.i);

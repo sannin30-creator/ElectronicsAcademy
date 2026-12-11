@@ -16,6 +16,7 @@
   <button class="btn inline" id="pathBtn" title="Карта уровней, достижения">🎮 Путь</button>
   <button class="btn inline" id="soundBtn" title="Включить или выключить звук">🔊 Звук</button>
   <button class="btn inline" id="labBtn" title="Лаборатория: собери свою схему и замерь мультиметром">🧪 Лаборатория</button>
+  <button class="btn inline" id="puzzleBtn" title="Собери схему: 43 уровня на 3D-плате">🧩 Собери схему 3D</button>
   <button class="btn inline" id="repairBtn" title="Мастерская: чини приборы, мерь мультиметром">🔧 Мастерская</button>
   <button class="btn inline tour-launch" id="libBtn" title="Справочник по компонентам, маркировка, тесты">📚 Справочник</button>
   <button class="btn inline tour-launch" id="tourBtn" title="Интерактивные экскурсии по программе">🎓 Обучение</button>
@@ -87,7 +88,7 @@
       <button class="btn inline primary" id="run">▶ Проверить цепь</button>
       <button class="btn inline" id="reset">Разомкнуть выключатели</button>
     </div>
-    <div class="stage"><div class="zoombar"><button id="zoomIn" title="Приблизить">＋</button><button id="zoomOut" title="Отдалить">－</button><button id="zoomReset" title="Показать всё поле" style="visibility:hidden">⌂</button></div><svg id="work" viewBox="0 0 900 520" aria-label="Рабочее поле"></svg></div>
+    <div class="stage"><div class="zoombar"><button id="zoomIn" title="Приблизить">＋</button><button id="zoomOut" title="Отдалить">－</button><button id="zoomReset" title="Показать всё поле" style="visibility:hidden">⌂</button><button id="tilt3d" class="real-only" title="3D-вид: наклон и вращение платы" hidden>🎲</button><button id="topView" class="real-only" title="Вид сверху (редактирование)" hidden>⬆</button></div><div class="tilt-hint" id="tiltHint" hidden>🎲 Вид 3D: тяни — вращать, колёсико/щипок — масштаб. Нажми ⬆, чтобы снова править схему.</div><svg id="work" viewBox="0 0 900 520" aria-label="Рабочее поле"></svg></div>
     <div class="scopebox" id="scopeBox" hidden>
       <div class="scopebar">
         <strong>Осциллограф</strong>
@@ -155,12 +156,14 @@
 <script src="solver.js"></script>
 <script src="sim.js"></script>
 <script src="lessons.js"></script>
+<script src="real-sprites.js"></script>
 <script src="real.js"></script>
 <script src="sound.js"></script>
 <script src="fx.js"></script>
 <script src="lib-data.js"></script>
 <script src="lib-quiz.js"></script>
 <script src="lib-anim.js"></script>
+<script src="lib-extra.js"></script>
 <script src="app.js"></script>
 <script src="library.js"></script>
 <script src="camp-data.js"></script>
@@ -173,6 +176,7 @@
 <script src="guide-data.js"></script>
 <script src="guide-anim.js"></script>
 <script src="guide.js"></script>
+<script src="puzzle.js"></script>
 <script src="tour.js"></script>
 </body>
 </html>
