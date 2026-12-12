@@ -86,7 +86,7 @@
     const posOf = (p) => { const it = snap.items.find((i) => i.id === p.id); return it ? EA.pinPos(it, p.pin) : null; };
     const probe = (p, col, sign) => {
       const q = p && posOf(p); if (!q) return '';
-      return `<g pointer-events="none"><path d="M${q.x} ${q.y}L${q.x + 26} ${q.y - 30}" stroke="${col}" stroke-width="5" stroke-linecap="round"/><path d="M${q.x + 26} ${q.y - 30}L${q.x + 58} ${q.y - 70}" stroke="#2a2d36" stroke-width="9" stroke-linecap="round"/><circle cx="${q.x}" cy="${q.y}" r="9" fill="${col}" stroke="#fff" stroke-width="2.5"/><text x="${q.x + 62}" y="${q.y - 72}" font-size="15" font-weight="700" fill="${col}" stroke="#000" stroke-width=".6">${sign}</text></g>`;
+      return `<g pointer-events="none"><path d="M${q.x} ${q.y}L${q.x + 26} ${q.y - 30}" stroke="${col}" stroke-width="5" stroke-linecap="round"/><path d="M${q.x + 26} ${q.y - 30}L${q.x + 58} ${q.y - 70}" stroke="#32302e" stroke-width="9" stroke-linecap="round"/><circle cx="${q.x}" cy="${q.y}" r="9" fill="${col}" stroke="#ffffff" stroke-width="2.5"/><text x="${q.x + 62}" y="${q.y - 72}" font-size="15" font-weight="700" fill="${col}" stroke="#000000" stroke-width=".6">${sign}</text></g>`;
     };
     if (mode !== 'A') { o += probe(black, '#202020', '−'); o += probe(red, '#ff3b4e', '+'); }
     else if (target !== null) { const it = snap.items.find((i) => i.id === target); if (it) o += `<g pointer-events="none"><rect x="${it.x - 50}" y="${it.y - 36}" width="100" height="72" rx="10" fill="none" stroke="#52c5ff" stroke-width="3" stroke-dasharray="7 5"/><text x="${it.x}" y="${it.y - 42}" text-anchor="middle" font-size="13" font-weight="700" fill="#52c5ff">A</text></g>`; }

@@ -252,7 +252,7 @@
     if (!r) {
       spot.style.display = 'none'; set(full, 0, 0, vw, vh); full.style.display = 'block';
       ['top', 'bottom', 'left', 'right'].forEach((k) => { q('.tb-' + k).style.display = 'none'; });
-      full.style.background = 'rgba(4,9,18,.82)';
+      full.style.background = 'rgba(13,11,9,.82)';
     } else {
       spot.style.display = 'block'; set(spot, r.l, r.t, r.w, r.h);
       if (waiting) { // дырка пропускает клики, вокруг — блокировка

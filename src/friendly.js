@@ -169,7 +169,7 @@
     b.onclick = () => set(!on);
     $('guideBtn').after(b);
     const saved = lsGet();
-    if (saved === '1' || (saved === null && window.matchMedia('(max-width:700px)').matches)) set(true);
+    if (saved === '1' && !(window.Mobile && window.Mobile.on)) set(true);
   }
   window.Friendly = { set, get on() { return on; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

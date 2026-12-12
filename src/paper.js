@@ -40,11 +40,11 @@
       <pattern id="pgrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#b9c4d4" stroke-opacity=".28" stroke-width=".6"/></pattern></defs>
       <rect width="${W}" height="${H}" fill="url(#ppr)"/><rect width="${W}" height="${H}" fill="url(#pgrid)"/>
       <rect x="6" y="6" width="${W - 12}" height="${H - 12}" fill="none" stroke="#8a8578" stroke-width=".8"/>
-      <rect x="${x1}" y="${y1}" width="${x2 - x1}" height="${y2 - y1}" fill="none" stroke="#111" stroke-width="2"/>`;
+      <rect x="${x1}" y="${y1}" width="${x2 - x1}" height="${y2 - y1}" fill="none" stroke="#111111" stroke-width="2"/>`;
     // основная надпись: роли слева, название по центру, лист и организация справа
-    const ln = (a, b, c2, d) => `<path d="M${a} ${b}L${c2} ${d}" stroke="#111" stroke-width="1"/>`;
+    const ln = (a, b, c2, d) => `<path d="M${a} ${b}L${c2} ${d}" stroke="#111111" stroke-width="1"/>`;
     const xm = tx + 62, xr = tx + 176;
-    g += `<rect x="${tx}" y="${ty}" width="${tw}" height="${th}" fill="#fbf9f2" stroke="#111" stroke-width="2"/>` +
+    g += `<rect x="${tx}" y="${ty}" width="${tw}" height="${th}" fill="#fbf9f2" stroke="#111111" stroke-width="2"/>` +
       ln(tx, ty + 18, xm, ty + 18) + ln(tx, ty + 36, xm, ty + 36) + ln(xm, ty, xm, y2) + ln(xr, ty, xr, y2) + ln(xr, ty + 27, x2, ty + 27) +
       `<text x="${tx + 31}" y="${ty + 12}" text-anchor="middle" font-size="7.5" ${SERIF}>Разраб.</text><text x="${tx + 31}" y="${ty + 30}" text-anchor="middle" font-size="7.5" ${SERIF}>Пров.</text><text x="${tx + 31}" y="${ty + 48}" text-anchor="middle" font-size="7.5" ${SERIF}>Утв.</text>` +
       `<text x="${(xm + xr) / 2}" y="${ty + 18}" text-anchor="middle" font-size="9" font-weight="700" ${SERIF}>Схема электрическая</text>` +
@@ -54,13 +54,13 @@
     // перечень элементов
     const list = items.filter((i) => PRE[i.type]).sort((a, b) => (PRE[a.type] + a.id).localeCompare(PRE[b.type] + b.id, 'ru', { numeric: true })).slice(0, 12);
     const lx = x1 + 6, lw = tx - lx - 6, cols = 4, cw = lw / cols;
-    g += `<rect x="${x1}" y="${ty}" width="${tx - x1}" height="${th}" fill="none" stroke="#111" stroke-width="1"/>` +
+    g += `<rect x="${x1}" y="${ty}" width="${tx - x1}" height="${th}" fill="none" stroke="#111111" stroke-width="1"/>` +
       `<text x="${lx}" y="${ty + 11}" font-size="8.5" font-weight="700" ${SERIF}>Перечень элементов</text>` + ln(x1, ty + 15, tx, ty + 15);
     list.forEach((it, k) => {
       const col = Math.floor(k / 3), row = k % 3, vv = val(it);
       g += `<text x="${lx + col * cw}" y="${ty + 27 + row * 11}" font-size="7.6" ${SERIF}><tspan font-weight="700">${esc(ref(it))}</tspan> ${esc(name(it).replace('Источник питания', 'Батарея'))}${vv ? ', ' + esc(vv) : ''}</text>`;
     });
-    if (!items.length) g += `<text x="${lx}" y="${ty + 32}" font-size="8" fill="#777" ${SERIF}>Здесь появится перечень деталей схемы</text>`;
+    if (!items.length) g += `<text x="${lx}" y="${ty + 32}" font-size="8" fill="#777777" ${SERIF}>Здесь появится перечень деталей схемы</text>`;
     return g;
   }
 

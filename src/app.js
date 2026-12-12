@@ -194,18 +194,18 @@ function wireColor(w) {
   if (w.col) return w.col;
   const pin = (id, i) => { const it = item(id); return it ? { t: it.type, i } : null; }, e = [pin(w.a, w.ai), pin(w.b, w.bi)].filter(Boolean);
   if (e.some((x) => x.t === 'battery' && x.i === 0)) return '#d6283a';
-  if (e.some((x) => (x.t === 'battery' && x.i === 1) || x.t === 'ground')) return '#23262d';
+  if (e.some((x) => (x.t === 'battery' && x.i === 1) || x.t === 'ground')) return '#292827';
   return ['#e0b020', '#2fa84f', '#2f78e4', '#f0f0f0', '#8a4fd0'][(w.id || 0) % 5];
 }
 // изолированный провод, припаянный к контактным площадкам; при обрыве — две половинки с торчащими жилами
 function wireReal(w, pts, f, live, selW, hot) {
   const col = hot ? '#ff6a2b' : wireColor(w);
-  const body = (ps) => { const rd = pathOf(ps); return `<path d="${rd}" transform="translate(1.5 3)" stroke="#000" stroke-opacity=".28" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` + (selW ? `<path d="${rd}" stroke="#ffd166" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".9"/>` : '') + `<path d="${rd}" stroke="#101216" stroke-opacity=".8" stroke-width="6.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="${rd}" stroke="${col}" stroke-width="4.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="${rd}" transform="translate(-.8 -1)" stroke="#fff" stroke-opacity=".45" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`; };
-  const blob = (pt) => `<ellipse cx="${pt.x}" cy="${pt.y}" rx="6.4" ry="5.4" fill="#b9bfcb" stroke="#4d5462" stroke-width="1"/><ellipse cx="${pt.x - 1.5}" cy="${pt.y - 1.6}" rx="3" ry="2" fill="#fff" fill-opacity=".75"/>`;
+  const body = (ps) => { const rd = pathOf(ps); return `<path d="${rd}" transform="translate(1.5 3)" stroke="#000000" stroke-opacity=".28" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` + (selW ? `<path d="${rd}" stroke="#ffd166" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".9"/>` : '') + `<path d="${rd}" stroke="#141312" stroke-opacity=".8" stroke-width="6.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="${rd}" stroke="${col}" stroke-width="4.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="${rd}" transform="translate(-.8 -1)" stroke="#ffffff" stroke-opacity=".45" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`; };
+  const blob = (pt) => `<ellipse cx="${pt.x}" cy="${pt.y}" rx="6.4" ry="5.4" fill="#b9bfcb" stroke="#4d5462" stroke-width="1"/><ellipse cx="${pt.x - 1.5}" cy="${pt.y - 1.6}" rx="3" ry="2" fill="#ffffff" fill-opacity=".75"/>`;
   let o = '';
   if (w.broken) {
     const A = polySlice(pts, 0, 0.43), B = polySlice(pts, 0.57, 1), ea = A[A.length - 1], eb = B[0];
-    const fray = (e, dir) => [-10, 0, 10].map((a) => `<path d="M${e.x.toFixed(1)} ${e.y.toFixed(1)}l${(Math.cos((e.ang + dir * 0 + a) * Math.PI / 180) * 8 * dir).toFixed(1)} ${(Math.sin((e.ang + a) * Math.PI / 180) * 8 * dir).toFixed(1)}" stroke="#e08a3a" stroke-width="1.6" stroke-linecap="round"/>`).join('') + `<circle cx="${e.x.toFixed(1)}" cy="${e.y.toFixed(1)}" r="3.2" fill="${col}" stroke="#101216" stroke-width="1"/>`;
+    const fray = (e, dir) => [-10, 0, 10].map((a) => `<path d="M${e.x.toFixed(1)} ${e.y.toFixed(1)}l${(Math.cos((e.ang + dir * 0 + a) * Math.PI / 180) * 8 * dir).toFixed(1)} ${(Math.sin((e.ang + a) * Math.PI / 180) * 8 * dir).toFixed(1)}" stroke="#e08a3a" stroke-width="1.6" stroke-linecap="round"/>`).join('') + `<circle cx="${e.x.toFixed(1)}" cy="${e.y.toFixed(1)}" r="3.2" fill="${col}" stroke="#141312" stroke-width="1"/>`;
     o += body(A) + body(B) + fray(ea, 1) + fray(eb, -1);
   } else {
     o += body(pts);
@@ -242,6 +242,13 @@ function makeItem(type, x, y, props = {}) {
 }
 function addComponent(type) {
   let spot = null;
+  if (document.body.classList.contains('mob')) { // на телефоне деталь появляется в видимой части поля, а не за краем экрана
+    const cx = zoom.x + zoom.w / 2, cy = zoom.y + zoom.h / 2, step = Math.max(70, Math.min(110, zoom.w / 4));
+    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
+      const x = Math.max(70, Math.min(830, snap(cx + dx * step))), y = Math.max(60, Math.min(450, snap(cy + dy * step)));
+      if (!spot && !state.items.some((i) => Math.abs(i.x - x) < 90 && Math.abs(i.y - y) < 56)) spot = { x, y };
+    }
+  }
   for (const y of [140, 260, 380]) for (const x of [200, 450, 700]) {
     if (!spot && !state.items.some((i) => Math.abs(i.x - x) < 110 && Math.abs(i.y - y) < 70)) spot = { x, y };
   }
@@ -613,7 +620,7 @@ function symbol(it, c) {
       s = lead('M-50 0H-28M28 0H50') + `<path d="M-28 0a7 7 0 0 1 14 0a7 7 0 0 1 14 0a7 7 0 0 1 14 0a7 7 0 0 1 14 0" stroke="${col}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
       break;
     case 'gen':
-      s = lead('M-50 0H-17M17 0H50') + `<circle r="17" fill="#1a2a3f" stroke="${col}" stroke-width="3"/>` + (it.wave === 'sine'
+      s = lead('M-50 0H-17M17 0H50') + `<circle r="17" fill="#322b27" stroke="${col}" stroke-width="3"/>` + (it.wave === 'sine'
         ? '<path d="M-10 0q5-12 10 0t10 0" stroke="#ffd166" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
         : '<path d="M-10 5V-5H0V5H10V-5" stroke="#ffd166" stroke-width="2.5" fill="none" stroke-linejoin="round"/>');
       break;
@@ -636,12 +643,12 @@ function symbol(it, c) {
     case 'opamp': {
       const sat = c && c.sat, ring = sat ? '#ffb454' : '#7fe3b8';
       const tx = (x, y, t, col2) => `<g transform="translate(${x} ${y})${it.flip ? ' scale(-1,1)' : ''}"><text fill="${col2}" font-size="15" font-weight="700" text-anchor="middle">${t}</text></g>`;
-      s = lead('M-50-14H-28M-50 14H-28M30 0H50') + `<path d="M-28-28V28L30 0Z" fill="#14263c" stroke="${sat ? ring : col}" stroke-width="3" stroke-linejoin="round"/>` + tx(-19, -9, '+', '#9be7c4') + tx(-19, 19, '−', '#ff9aa5') + (c && c.burnt ? '<path d="M-18-18L18 18M18-18L-18 18" stroke="#ff6978" stroke-width="4"/>' : '');
+      s = lead('M-50-14H-28M-50 14H-28M30 0H50') + `<path d="M-28-28V28L30 0Z" fill="#2e2722" stroke="${sat ? ring : col}" stroke-width="3" stroke-linejoin="round"/>` + tx(-19, -9, '+', '#9be7c4') + tx(-19, 19, '−', '#ff9aa5') + (c && c.burnt ? '<path d="M-18-18L18 18M18-18L-18 18" stroke="#ff6978" stroke-width="4"/>' : '');
       break;
     }
     case 'timer555': {
       const on = c && c.on, dead = c && !c.active;
-      s = lead('M0-30V-26M0 30V26M-50-14H-30M-50 14H-30M30-14H50M30 14H50') + `<rect x="-30" y="-26" width="60" height="52" rx="5" fill="#14263c" stroke="${dead ? '#6b7a8f' : on ? '#4bd49a' : col}" stroke-width="3"/><text y="7" fill="${on ? '#7fe3b8' : '#dbe8f6'}" font-size="20" font-weight="700" text-anchor="middle">555</text>`;
+      s = lead('M0-30V-26M0 30V26M-50-14H-30M-50 14H-30M30-14H50M30 14H50') + `<rect x="-30" y="-26" width="60" height="52" rx="5" fill="#2e2722" stroke="${dead ? '#6b7a8f' : on ? '#4bd49a' : col}" stroke-width="3"/><text y="7" fill="${on ? '#7fe3b8' : '#dbe8f6'}" font-size="20" font-weight="700" text-anchor="middle">555</text>`;
       break;
     }
     case 'gate': {
@@ -649,33 +656,33 @@ function symbol(it, c) {
       const sym = { and: '&', nand: '&', or: '≥1', nor: '≥1', xor: '=1', not: '1' }[k];
       const hi = c && c.q;
       const ins = k === 'not' ? 'M-50 0H-24' : 'M-50-14H-24M-50 14H-24';
-      s = lead(ins + (inv ? 'M34 0H50' : 'M26 0H50')) + `<rect x="-24" y="-24" width="50" height="48" rx="6" fill="#14263c" stroke="${hi ? '#4bd49a' : col}" stroke-width="3"/>` +
-        (inv ? `<circle cx="30" cy="0" r="4" fill="#14263c" stroke="${hi ? '#4bd49a' : col}" stroke-width="2.5"/>` : '') +
+      s = lead(ins + (inv ? 'M34 0H50' : 'M26 0H50')) + `<rect x="-24" y="-24" width="50" height="48" rx="6" fill="#2e2722" stroke="${hi ? '#4bd49a' : col}" stroke-width="3"/>` +
+        (inv ? `<circle cx="30" cy="0" r="4" fill="#2e2722" stroke="${hi ? '#4bd49a' : col}" stroke-width="2.5"/>` : '') +
         `<text x="1" y="7" fill="${hi ? '#7fe3b8' : '#dbe8f6'}" font-size="20" font-weight="700" text-anchor="middle">${sym}</text>`;
       break;
     }
     case 'bar': {
       const sg = (c && c.segs) || [];
-      s = lead('M-50 36H-30M-50 12H-30M-50-12H-30M-50-36H-30M50 36H30M50 12H30M50-12H30M50-36H30M0 62V46') + `<rect x="-30" y="-46" width="60" height="92" rx="6" fill="#0d1520" stroke="${col}" stroke-width="3"/>` +
-        Array.from({ length: 8 }, (_, k) => { const q = BAR_CELL(k); return `<rect x="-22" y="${q.y - 4}" width="44" height="8" rx="2" fill="${sg[k] ? q.hex : '#26364b'}"/>` + (sg[k] ? `<rect x="-24" y="${q.y - 6}" width="48" height="12" rx="3" fill="${q.hex}" opacity=".25"/>` : ''); }).join('');
+      s = lead('M-50 36H-30M-50 12H-30M-50-12H-30M-50-36H-30M50 36H30M50 12H30M50-12H30M50-36H30M0 62V46') + `<rect x="-30" y="-46" width="60" height="92" rx="6" fill="#191614" stroke="${col}" stroke-width="3"/>` +
+        Array.from({ length: 8 }, (_, k) => { const q = BAR_CELL(k); return `<rect x="-22" y="${q.y - 4}" width="44" height="8" rx="2" fill="${sg[k] ? q.hex : '#3e3733'}"/>` + (sg[k] ? `<rect x="-24" y="${q.y - 6}" width="48" height="12" rx="3" fill="${q.hex}" opacity=".25"/>` : ''); }).join('');
       break;
     }
     case 'seg7': {
       const hex = (LED_COLORS[it.color] || LED_COLORS.red).hex, sg = (c && c.segs) || [];
-      s = lead('M-50-36H-30M-50-12H-30M-50 12H-30M-50 36H-30M50-36H30M50-12H30M50 12H30M50 36H30') + `<rect x="-30" y="-46" width="60" height="92" rx="6" fill="#0d1520" stroke="${col}" stroke-width="3"/>` +
-        SEG_PATHS.map((d, k) => (sg[k] ? `<path d="${d}" stroke="${hex}" stroke-width="11" stroke-linecap="round" fill="none" opacity=".3"/>` : '') + `<path d="${d}" stroke="${sg[k] ? hex : '#26364b'}" stroke-width="5" stroke-linecap="round" fill="none"/>`).join('');
+      s = lead('M-50-36H-30M-50-12H-30M-50 12H-30M-50 36H-30M50-36H30M50-12H30M50 12H30M50 36H30') + `<rect x="-30" y="-46" width="60" height="92" rx="6" fill="#191614" stroke="${col}" stroke-width="3"/>` +
+        SEG_PATHS.map((d, k) => (sg[k] ? `<path d="${d}" stroke="${hex}" stroke-width="11" stroke-linecap="round" fill="none" opacity=".3"/>` : '') + `<path d="${d}" stroke="${sg[k] ? hex : '#3e3733'}" stroke-width="5" stroke-linecap="round" fill="none"/>`).join('');
       break;
     }
     case 'relay': {
       const on = !!(c && c.on);
-      s = lead('M-50-14H-26M-50 14H-26M50 0H30M50-28H30M50 28H30') + `<rect x="-26" y="-22" width="22" height="44" rx="3" fill="#14263c" stroke="${on ? '#ffd166' : col}" stroke-width="3"/>` +
+      s = lead('M-50-14H-26M-50 14H-26M50 0H30M50-28H30M50 28H30') + `<rect x="-26" y="-22" width="22" height="44" rx="3" fill="#2e2722" stroke="${on ? '#ffd166' : col}" stroke-width="3"/>` +
         `<path d="M-15-22V-14M-15 22V14" stroke="${col}" stroke-width="2"/><path d="M-4 0H8" stroke="${col}" stroke-width="1.5" stroke-dasharray="3 3"/>` +
         `<path d="M30 0H10L${on ? '30-26' : '30 26'}" fill="none" stroke="${on ? '#ffd166' : col}" stroke-width="3" stroke-linecap="round"/><circle cx="30" cy="-28" r="2.5" fill="${col}"/><circle cx="30" cy="28" r="2.5" fill="${col}"/>`;
       break;
     }
     case 'dff': {
       const hi = c && c.q;
-      s = lead('M-50-14H-26M-50 14H-26M26-14H50M26 14H50') + `<rect x="-26" y="-26" width="52" height="52" rx="5" fill="#14263c" stroke="${hi ? '#4bd49a' : col}" stroke-width="3"/>` +
+      s = lead('M-50-14H-26M-50 14H-26M26-14H50M26 14H50') + `<rect x="-26" y="-26" width="52" height="52" rx="5" fill="#2e2722" stroke="${hi ? '#4bd49a' : col}" stroke-width="3"/>` +
         `<path d="M-26 8L-17 14L-26 20" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>` +
         `<text x="-20" y="-8" fill="#dbe8f6" font-size="13" font-weight="700">D</text><text x="8" y="-8" fill="${hi ? '#7fe3b8' : '#dbe8f6'}" font-size="13" font-weight="700">Q</text><text x="8" y="22" fill="#dbe8f6" font-size="13" font-weight="700">Q̄</text>`;
       break;
@@ -718,19 +725,19 @@ function itemInfo(it, c) {
   }
 }
 function draw() {
-  let o = `<defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#263951"/></pattern>
+  let o = `<defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#423a35"/></pattern>
   <pattern id="holes" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="2" fill="#0c2a21"/></pattern>
-  <linearGradient id="bgg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e1d33"/><stop offset="1" stop-color="#07101d"/></linearGradient>
-  <radialGradient id="vig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></radialGradient>
-  <radialGradient id="spot" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#2a5b8c" stop-opacity=".22"/><stop offset="1" stop-color="#2a5b8c" stop-opacity="0"/></radialGradient>
-  <linearGradient id="bodyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#25415f"/><stop offset="1" stop-color="#13243a"/></linearGradient>
-  <linearGradient id="bodyS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f6592"/><stop offset="1" stop-color="#1a3a58"/></linearGradient>
-  <filter id="shd" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#000" flood-opacity=".5"/></filter>
+  <linearGradient id="bgg" gradientUnits="userSpaceOnUse" x1="0" y1="-500" x2="0" y2="1020"><stop offset="0" stop-color="#261f1b"/><stop offset="1" stop-color="#15110f"/></linearGradient>
+  <radialGradient id="vig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".5"/></radialGradient>
+  <radialGradient id="spot" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#8a5a2a" stop-opacity=".22"/><stop offset="1" stop-color="#8a5a2a" stop-opacity="0"/></radialGradient>
+  <linearGradient id="bodyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a403a"/><stop offset="1" stop-color="#2c2521"/></linearGradient>
+  <linearGradient id="bodyS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5f2c"/><stop offset="1" stop-color="#423730"/></linearGradient>
+  <filter id="shd" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#000000" flood-opacity=".5"/></filter>
   <filter id="glw" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3"/></filter>
   <radialGradient id="gl-lamp"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".95"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/></radialGradient>
   ${Object.entries(LED_COLORS).map(([k, c]) => `<radialGradient id="gl-${k}"><stop offset="0" stop-color="${c.hex}" stop-opacity=".95"/><stop offset="1" stop-color="${c.hex}" stop-opacity="0"/></radialGradient>`).join('')}${Real.defs()}</defs>`;
   const real = ui.mode === 'real', paper = ui.mode === 'paper';
-  o += paper ? Paper.background(W, H, state.items) : real ? Real.background(W, H) : `<rect width="${W}" height="${H}" fill="url(#bgg)"/><rect width="${W}" height="${H}" fill="url(#spot)"/><rect width="${W}" height="${H}" fill="url(#dots)"/><rect width="${W}" height="${H}" fill="url(#vig)" pointer-events="none"/>`;
+  o += paper ? Paper.background(W, H, state.items) : real ? Real.background(W, H) : `<rect x="-3000" y="-3000" width="${W + 6000}" height="${H + 6000}" fill="url(#bgg)"/><rect width="${W}" height="${H}" fill="url(#spot)"/><rect x="-3000" y="-3000" width="${W + 6000}" height="${H + 6000}" fill="url(#dots)"/>${document.body.classList.contains("mob") ? "" : `<rect width="${W}" height="${H}" fill="url(#vig)" pointer-events="none"/>`}`;
   const wcol = real ? Real.wireColors(state) : null;
   const isShort = report.level === 'error' && /Короткое/.test(report.msg || '');
   const it0 = (it) => ({ x: it.x, y: it.y });
@@ -744,7 +751,7 @@ function draw() {
     const fa = -(report.sim.pinIn[`${w.a}:${w.ai}`] || 0) / cnt(w.a, w.ai), fb = (report.sim.pinIn[`${w.b}:${w.bi}`] || 0) / cnt(w.b, w.bi);
     const f = (fa + fb) / 2, live = Math.abs(f) > S.FLOW_A;
     if (paper) {
-      o += `<path d="${d}" stroke="${selW ? '#d33' : '#141414'}" stroke-width="${selW ? 3 : 2}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+      o += `<path d="${d}" stroke="${selW ? '#dd3333' : '#141414'}" stroke-width="${selW ? 3 : 2}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
     } else if (real) {
       const hot = isShort && live;
       if (w.kind === 'wire') o += wireReal(w, pts, f, live, selW, hot);
@@ -759,9 +766,9 @@ function draw() {
         else if (live) o += `<path d="${rd}" stroke="#fff3b0" stroke-opacity="${Math.min(0.55, 0.2 + Math.abs(f) * 4).toFixed(2)}" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#glw)"/><path class="flow" data-dir="${f > 0 ? 1 : -1}" d="${rd}" stroke="#fffbe6" stroke-width="2.6" fill="none" stroke-dasharray="1 12" stroke-linecap="round"/>`;
       }
     } else {
-      o += `<path d="${d}" stroke="#040a12" stroke-opacity=".75" stroke-width="8.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+      o += `<path d="${d}" stroke="#0d0b09" stroke-opacity=".75" stroke-width="8.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
       if (live) o += `<path d="${d}" stroke="#35f0a8" stroke-opacity="${Math.min(0.5, 0.18 + Math.abs(f) * 4).toFixed(2)}" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#glw)"/>`;
-      o += `<path d="${d}" stroke="${selW ? '#ffd166' : live ? '#2fd196' : '#5d8fc4'}" stroke-width="4.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" transform="translate(0 -1.2)" stroke="#fff" stroke-opacity=".22" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+      o += `<path d="${d}" stroke="${selW ? '#ffd166' : live ? '#2fd196' : '#5d8fc4'}" stroke-width="4.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" transform="translate(0 -1.2)" stroke="#ffffff" stroke-opacity=".22" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
       if (live) o += `<path class="flow" data-dir="${f > 0 ? 1 : -1}" d="${d}" stroke="#f2fffa" stroke-width="3" fill="none" stroke-dasharray="1.5 11" stroke-linecap="round"/>`;
     }
   }
@@ -776,8 +783,8 @@ function draw() {
     if (real) {
       const flipped = it.flip && it.type !== 'ground';
       const body = Real.symbol(it, c);
-      o += `<g transform="translate(${it.x} ${it.y})">${sel ? '<rect x="-44" y="-34" width="88" height="68" rx="10" fill="#52c5ff" fill-opacity=".12" stroke="#2b8fd0" stroke-width="2" stroke-dasharray="5 4"/>' : ''}${flipped ? `<g transform="scale(-1,1)">${body}</g>` : body}</g>`;
-      o += `<text x="${it.x}" y="${top}" text-anchor="middle" fill="#fff" font-size="12" font-weight="700" stroke="#0b2f17" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${esc(it.ref)}</text>`;
+      o += `<g transform="translate(${it.x} ${it.y})">${sel ? '<rect x="-44" y="-34" width="88" height="68" rx="10" fill="#ffb454" fill-opacity=".12" stroke="#2b8fd0" stroke-width="2" stroke-dasharray="5 4"/>' : ''}${flipped ? `<g transform="scale(-1,1)">${body}</g>` : body}</g>`;
+      o += `<text x="${it.x}" y="${top}" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700" stroke="#0b2f17" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${esc(it.ref)}</text>`;
       const infoR = it.type === 'resistor' || it.type === 'switch' || it.type === 'battery' || it.type === 'voltmeter' || it.type === 'capacitor' || it.type === 'opamp' ? '' : itemInfo(it, c);
       if (infoR) o += `<text x="${it.x}" y="${it.y + bot + (it.type === 'switch' ? 10 : 0)}" text-anchor="middle" fill="#eaf6ee" font-size="11" stroke="#0b2f17" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${esc(infoR)}</text>`;
       if (it.type === 'resistor') o += `<text x="${it.x}" y="${it.y + 26}" text-anchor="middle" fill="#eaf6ee" font-size="11" stroke="#0b2f17" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${esc(S.fmtR(it.value))}</text>`;
@@ -792,28 +799,28 @@ function draw() {
     if (paper) {
       const rf = Paper.ref(it), vv = Paper.val(it);
       o += `<g transform="translate(${it.x} ${it.y})">${sel ? '<rect x="-46" y="-34" width="92" height="68" rx="6" fill="#2b8fd0" fill-opacity=".08" stroke="#2b8fd0" stroke-width="1.2" stroke-dasharray="5 4"/>' : ''}${Paper.sym(symbol(it, c))}</g>`;
-      if (rf) o += `<text x="${it.x}" y="${top + 6}" text-anchor="middle" fill="#111" font-size="13" font-weight="700" font-style="italic" font-family="'Times New Roman',Georgia,serif">${esc(rf)}</text>`;
-      if (vv) o += `<text x="${it.x}" y="${it.y + bot}" text-anchor="middle" fill="#333" font-size="11" font-style="italic" font-family="'Times New Roman',Georgia,serif">${esc(vv)}</text>`;
+      if (rf) o += `<text x="${it.x}" y="${top + 6}" text-anchor="middle" fill="#111111" font-size="13" font-weight="700" font-style="italic" font-family="'Times New Roman',Georgia,serif">${esc(rf)}</text>`;
+      if (vv) o += `<text x="${it.x}" y="${it.y + bot}" text-anchor="middle" fill="#333333" font-size="11" font-style="italic" font-family="'Times New Roman',Georgia,serif">${esc(vv)}</text>`;
       for (let i = 0; i < pinCount(it); i++) {
         if (hiddenPin(it, i)) continue;
         const p = pinPos(it, i), n = state.wires.filter((x) => (x.a === it.id && x.ai === i) || (x.b === it.id && x.bi === i)).length;
         const act = (ui.pending && ui.pending.id === it.id && ui.pending.pin === i) || (ui.wiring && ui.wiring.from.id === it.id && ui.wiring.from.pin === i);
         if (act) o += `<circle cx="${p.x}" cy="${p.y}" r="8" fill="#ffd166" fill-opacity=".6" stroke="#b8860b"/>`;
         else if (n >= 2) o += `<circle cx="${p.x}" cy="${p.y}" r="3.6" fill="#141414"/>`;
-        else if (n === 0) o += `<circle cx="${p.x}" cy="${p.y}" r="4.2" fill="#fff" stroke="#2b6ea5" stroke-width="1.4"/>`;
-        if (['opamp', 'gate', 'dff', 'timer555', 'relay', 'seg7', 'bar'].includes(it.type) && (p.dir === -1 || p.dir === 1)) o += `<text x="${p.x + (p.dir === -1 ? 6 : -6)}" y="${p.y - 3}" text-anchor="${p.dir === -1 ? 'start' : 'end'}" fill="#444" font-size="8" font-style="italic" font-family="'Times New Roman',Georgia,serif">${TYPES[it.type].pins[i]}</text>`;
+        else if (n === 0) o += `<circle cx="${p.x}" cy="${p.y}" r="4.2" fill="#ffffff" stroke="#2b6ea5" stroke-width="1.4"/>`;
+        if (['opamp', 'gate', 'dff', 'timer555', 'relay', 'seg7', 'bar'].includes(it.type) && (p.dir === -1 || p.dir === 1)) o += `<text x="${p.x + (p.dir === -1 ? 6 : -6)}" y="${p.y - 3}" text-anchor="${p.dir === -1 ? 'start' : 'end'}" fill="#444444" font-size="8" font-style="italic" font-family="'Times New Roman',Georgia,serif">${TYPES[it.type].pins[i]}</text>`;
       }
       continue;
     }
-    o += `<g transform="translate(${it.x} ${it.y})"><g${it.type === 'ground' ? ' display="none"' : ''}><rect x="-42" y="-28" width="84" height="56" rx="11" fill="url(#${sel ? 'bodyS' : 'bodyg'})" stroke="${sel ? '#52c5ff' : '#4b6c8f'}" stroke-width="${sel ? 2.2 : 1.2}" filter="url(#shd)"/><path d="M-34-27.4H34" stroke="#fff" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/></g>${symbol(it, c)}</g>`;
-    o += `<text x="${it.x}" y="${top}" text-anchor="middle" fill="#fff" font-size="12" font-weight="600">${esc(it.ref)}</text>`;
+    o += `<g transform="translate(${it.x} ${it.y})"><g${it.type === 'ground' ? ' display="none"' : ''}><rect x="-42" y="-28" width="84" height="56" rx="11" fill="url(#${sel ? 'bodyS' : 'bodyg'})" stroke="${sel ? '#ffb454' : '#4b6c8f'}" stroke-width="${sel ? 2.2 : 1.2}" filter="url(#shd)"/><path d="M-34-27.4H34" stroke="#ffffff" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/></g>${symbol(it, c)}</g>`;
+    o += `<text x="${it.x}" y="${top}" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="600">${esc(it.ref)}</text>`;
     const info = itemInfo(it, c);
     if (info) o += `<text x="${it.x}" y="${it.y + bot}" text-anchor="middle" fill="#b9c9dc" font-size="11">${esc(info)}</text>`;
     if (report.flowing && it.type !== 'ground' && Math.abs(c.i) > S.FLOW_A && it.type !== 'switch' && it.type !== 'voltmeter') o += `<text x="${it.x}" y="${it.y + bot + 13}" text-anchor="middle" fill="#7fe3b8" font-size="10">${S.fmtV(c.v)} · ${S.fmtA(Math.abs(c.i))}</text>`;
     for (let i = 0; i < pinCount(it); i++) {
       if (hiddenPin(it, i)) continue;
       const p = pinPos(it, i), isP = ui.pending && ui.pending.id === it.id && ui.pending.pin === i, isW = ui.wiring && ui.wiring.from.id === it.id && ui.wiring.from.pin === i;
-      o += `<circle cx="${p.x}" cy="${p.y}" r="10.5" fill="${isP || isW ? '#ffd166' : '#55c8ff'}" fill-opacity=".18"/><circle cx="${p.x}" cy="${p.y}" r="6.5" fill="${isP || isW ? '#ffd166' : '#55c8ff'}" stroke="#e8f4ff" stroke-width="2"/><circle cx="${p.x - 1.6}" cy="${p.y - 1.8}" r="1.7" fill="#fff" fill-opacity=".7"/>`;
+      o += `<circle cx="${p.x}" cy="${p.y}" r="10.5" fill="${isP || isW ? '#ffd166' : '#55c8ff'}" fill-opacity=".18"/><circle cx="${p.x}" cy="${p.y}" r="6.5" fill="${isP || isW ? '#ffd166' : '#55c8ff'}" stroke="#e8f4ff" stroke-width="2"/><circle cx="${p.x - 1.6}" cy="${p.y - 1.8}" r="1.7" fill="#ffffff" fill-opacity=".7"/>`;
       if (['opamp', 'gate', 'dff', 'timer555', 'relay', 'seg7', 'bar'].includes(it.type) && (p.dir === -1 || p.dir === 1)) o += `<text x="${p.x + (p.dir === -1 ? -11 : 11)}" y="${p.y + 4}" text-anchor="${p.dir === -1 ? 'end' : 'start'}" fill="#dbe8f6" font-size="10">${TYPES[it.type].pins[i]}</text>`;
       else if (it.type !== 'ground') o += p.dir === 0 || p.dir === 2
         ? `<text x="${p.x + 11}" y="${p.y + 4}" fill="#dbe8f6" font-size="10">${TYPES[it.type].pins[i]}</text>`
@@ -1013,15 +1020,32 @@ svg.addEventListener('pointercancel', () => { ui.drag = null; ui.wiring = null; 
 // ---- масштаб и перемещение поля (щипок двумя пальцами, Ctrl+колесо, кнопки + − ⌂) ----
 const VB = { W: 900, H: 520 };
 const zoom = { x: 0, y: 0, w: VB.W, h: VB.H };
+// отношение сторон видимой области: на телефоне поле занимает весь экран и может быть «портретным»
+function viewAR() { const r = svg.getBoundingClientRect(); return document.body.classList.contains('mob') && r.width > 40 && r.height > 40 ? r.width / r.height : VB.W / VB.H; }
 function applyZoom() {
-  zoom.w = Math.min(VB.W, Math.max(VB.W / 4, zoom.w)); zoom.h = zoom.w * VB.H / VB.W;
-  zoom.x = Math.min(VB.W - zoom.w, Math.max(0, zoom.x)); zoom.y = Math.min(VB.H - zoom.h, Math.max(0, zoom.y));
+  const ar = viewAR(), mob = document.body.classList.contains('mob');
+  const minW = mob ? Math.max(VB.W / 6, 120) : VB.W / 4, maxW = mob ? Math.max(VB.W, VB.H * ar) : VB.W;
+  zoom.w = Math.min(maxW, Math.max(minW, zoom.w)); zoom.h = zoom.w / ar;
+  // если окно шире/выше самого поля, центруем его, иначе не даём выйти за края
+  zoom.x = zoom.w >= VB.W ? (VB.W - zoom.w) / 2 : Math.min(VB.W - zoom.w, Math.max(0, zoom.x));
+  zoom.y = zoom.h >= VB.H ? (VB.H - zoom.h) / 2 : Math.min(VB.H - zoom.h, Math.max(0, zoom.y));
   svg.setAttribute('viewBox', `${zoom.x.toFixed(1)} ${zoom.y.toFixed(1)} ${zoom.w.toFixed(1)} ${zoom.h.toFixed(1)}`);
-  const z = $('zoomReset'); if (z) z.style.visibility = zoom.w < VB.W - 0.5 ? 'visible' : 'hidden';
+  const z = $('zoomReset'); if (z) z.style.visibility = zoom.w < VB.W - 0.5 || mob ? 'visible' : 'hidden';
 }
 function zoomAt(cx, cy, k) { // (cx,cy) — точка в координатах поля, остаётся на месте; k>1 — приблизить
-  const nw = Math.min(VB.W, Math.max(VB.W / 4, zoom.w / k)), r = nw / zoom.w;
-  zoom.x = cx - (cx - zoom.x) * r; zoom.y = cy - (cy - zoom.y) * r; zoom.w = nw; zoom.h = nw * VB.H / VB.W; applyZoom();
+  const mob = document.body.classList.contains('mob'), ar = viewAR();
+  const nw = Math.min(mob ? Math.max(VB.W, VB.H * ar) : VB.W, Math.max(mob ? Math.max(VB.W / 6, 120) : VB.W / 4, zoom.w / k)), r = nw / zoom.w;
+  zoom.x = cx - (cx - zoom.x) * r; zoom.y = cy - (cy - zoom.y) * r; zoom.w = nw; zoom.h = nw / ar; applyZoom();
+}
+function fitView() { // показать все детали (на телефоне — крупно, на ПК — всё поле)
+  const mob = document.body.classList.contains('mob'), ar = viewAR();
+  if (mob && state.items.length) {
+    const xs = state.items.map((i) => i.x), ys = state.items.map((i) => i.y), pad = 90;
+    const x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
+    let w = Math.max(x1 - x0, (y1 - y0) * ar); w = Math.min(Math.max(VB.W, VB.H * ar), Math.max(w, 260));
+    zoom.w = w; zoom.h = w / ar; zoom.x = (x0 + x1) / 2 - w / 2; zoom.y = (y0 + y1) / 2 - zoom.h / 2;
+  } else { zoom.x = 0; zoom.y = 0; zoom.w = mob ? Math.max(VB.W, VB.H * ar) : VB.W; }
+  applyZoom();
 }
 const touches = new Map(); let pinch = null;
 svg.addEventListener('pointerdown', (e) => {
@@ -1067,7 +1091,7 @@ svg.addEventListener('wheel', (e) => {
   const c = () => ({ x: zoom.x + zoom.w / 2, y: zoom.y + zoom.h / 2 });
   $('zoomIn').onclick = () => { const m = c(); zoomAt(m.x, m.y, 1.4); };
   $('zoomOut').onclick = () => { const m = c(); zoomAt(m.x, m.y, 1 / 1.4); };
-  $('zoomReset').onclick = () => { zoom.x = 0; zoom.y = 0; zoom.w = VB.W; applyZoom(); };
+  $('zoomReset').onclick = () => { fitView(); };
   applyZoom();
 })();
 
@@ -1230,7 +1254,7 @@ $('qNext').onclick = () => {
 
 // ---------- осциллограф и время ----------
 const scope = $('scope'), sctx = scope.getContext('2d');
-const TRACE_COLORS = ['#52c5ff', '#ffd166', '#4bd49a', '#ff6978'];
+const TRACE_COLORS = ['#ffb454', '#ffd166', '#4bd49a', '#ff6978'];
 const niceNum = (x) => { const e = Math.pow(10, Math.floor(Math.log10(x))), f = x / e; return ([1, 1.5, 2, 3, 4, 5, 6, 8, 10].find((m) => f <= m + 1e-9) || 10) * e; };
 const fmtT = (t) => (t >= 1 ? +t.toPrecision(3) + ' с' : t >= 1e-3 ? +(t * 1e3).toPrecision(3) + ' мс' : +(t * 1e6).toPrecision(3) + ' мкс');
 function drawScope() {
@@ -1238,10 +1262,10 @@ function drawScope() {
   $('scopeBox').hidden = !dyn;
   if (!dyn) return;
   const w = scope.width, h = scope.height, c = sctx;
-  c.fillStyle = '#06101c'; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#14100e'; c.fillRect(0, 0, w, h);
   c.lineWidth = 1;
-  for (let i = 0; i <= 10; i++) { c.strokeStyle = i === 5 ? '#2f4766' : '#16263b'; c.beginPath(); c.moveTo(i * w / 10 + .5, 0); c.lineTo(i * w / 10 + .5, h); c.stroke(); }
-  for (let j = 0; j <= 8; j++) { c.strokeStyle = j === 4 ? '#2f4766' : '#16263b'; c.beginPath(); c.moveTo(0, j * h / 8 + .5); c.lineTo(w, j * h / 8 + .5); c.stroke(); }
+  for (let i = 0; i <= 10; i++) { c.strokeStyle = i === 5 ? '#524943' : '#2e2723'; c.beginPath(); c.moveTo(i * w / 10 + .5, 0); c.lineTo(i * w / 10 + .5, h); c.stroke(); }
+  for (let j = 0; j <= 8; j++) { c.strokeStyle = j === 4 ? '#524943' : '#2e2723'; c.beginPath(); c.moveTo(0, j * h / 8 + .5); c.lineTo(w, j * h / 8 + .5); c.stroke(); }
   const vms = state.items.filter((i) => i.type === 'voltmeter').slice(0, 4);
   c.font = '13px "Segoe UI",Arial,sans-serif';
   if (!vms.length) { c.fillStyle = '#a5b6cd'; c.fillText('Подключи вольтметр (Ⓥ) к нужному месту цепи, чтобы увидеть сигнал.', 16, 28); return; }
@@ -1261,7 +1285,7 @@ function drawScope() {
   c.fillText(`${+(yMax / 4).toPrecision(2)} В/дел · ${fmtT(sim.window / 10)}/дел`, 10, h - 8);
   vms.forEach((vm, k) => {
     const txt = `${vm.ref}: ${S.fmtV(report.sim.comps[vm.id].v)}`, y = 8 + k * 20;
-    c.fillStyle = 'rgba(6,16,28,.85)'; c.fillRect(w - 150, y - 2, 146, 18);
+    c.fillStyle = 'rgba(20,16,14,.85)'; c.fillRect(w - 150, y - 2, 146, 18);
     c.fillStyle = TRACE_COLORS[k]; c.fillText(txt, w - 144, y + 12);
   });
   $('simTime').textContent = `t = ${fmtT(sim.t)}`;
@@ -1296,6 +1320,8 @@ window.EA = {
     const l = lesson(), st = prog.tasks[l.id] || [];
     return { items: state.items, wires: state.wires, sel: ui.sel && ui.sel.kind === 'item' ? item(ui.sel.id) : null, mode: ui.mode, report, lessonId: l.id, tasksDone: st.filter(Boolean).length, meter: $('meter').value, timebase: sim.window, running };
   },
+  undo, deleteSelected, fitView, flipSelected() { const it = ui.sel && ui.sel.kind === 'item' ? item(ui.sel.id) : null; if (it && it.type !== 'ground') { pushHistory(); it.flip = !it.flip; recompute(); } }, hasSel: () => !!ui.sel, selKind: () => (ui.sel ? ui.sel.kind : null), canUndo: () => history.length > 0, deleteMode: () => ui.deleteMode,
+  zoomBy(k) { const m = { x: zoom.x + zoom.w / 2, y: zoom.y + zoom.h / 2 }; zoomAt(m.x, m.y, k); }, relayout() { applyZoom(); },
   loadExample, gotoLesson, setMode, setWireKind: (k) => { ui.wireKind = k === 'wire' ? 'wire' : 'trace'; syncWireKind(); }, wireKind: () => ui.wireKind,
   // лаборатория: добавление деталей с номиналом, провода, очистка, перерисовка
   addItems(type, props, n) {

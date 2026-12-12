@@ -101,7 +101,7 @@
   }
 
   // ---------- маркировка и калькуляторы ----------
-  const COL = [['чёрный', '#111', 0, 1, null], ['коричневый', '#7a4a21', 1, 10, 1], ['красный', '#d33', 2, 100, 2], ['оранжевый', '#f08a24', 3, 1e3, null], ['жёлтый', '#f2d024', 4, 1e4, null], ['зелёный', '#2e9e4f', 5, 1e5, 0.5], ['синий', '#2f6fdb', 6, 1e6, 0.25], ['фиолетовый', '#8b44c9', 7, 1e7, 0.1], ['серый', '#888', 8, 1e8, null], ['белый', '#eee', 9, 1e9, null], ['золотой', '#c9a227', null, 0.1, 5], ['серебряный', '#c0c0c0', null, 0.01, 10]];
+  const COL = [['чёрный', '#111111', 0, 1, null], ['коричневый', '#7a4a21', 1, 10, 1], ['красный', '#dd3333', 2, 100, 2], ['оранжевый', '#f08a24', 3, 1e3, null], ['жёлтый', '#f2d024', 4, 1e4, null], ['зелёный', '#2e9e4f', 5, 1e5, 0.5], ['синий', '#2f6fdb', 6, 1e6, 0.25], ['фиолетовый', '#8b44c9', 7, 1e7, 0.1], ['серый', '#888888', 8, 1e8, null], ['белый', '#eeeeee', 9, 1e9, null], ['золотой', '#c9a227', null, 0.1, 5], ['серебряный', '#c0c0c0', null, 0.01, 10]];
   const opt = (i0, filt, sel) => COL.map((c, i) => filt(c) ? `<option value="${i}"${i === sel ? ' selected' : ''}>${c[0]}</option>` : '').join('');
   const num = (id, label, v, extra = '') => `<label class="f"><span>${label}</span><input id="${id}" type="number" step="any" value="${v}" ${extra}></label>`;
   const val = (id) => parseFloat($(id).value.replace(',', '.'));
@@ -130,7 +130,7 @@
       for (let k = 0; k < digitsN; k++) rows.push(`<label class="f"><span>Цифра ${k + 1}</span><select data-k="${k}">${opt(0, (c) => c[2] !== null && !(k === 0 && c[2] === 0), b[k])}</select></label>`);
       rows.push(`<label class="f"><span>Множитель</span><select data-k="${digitsN}">${opt(0, () => true, b[digitsN])}</select></label>`);
       rows.push(`<label class="f"><span>Допуск</span><select data-k="${digitsN + 1}">${opt(0, (c) => c[4] !== null, b[digitsN + 1])}</select></label>`);
-      $('rbox').innerHTML = `<div class="calc">${rows.join('')}</div><svg viewBox="0 0 260 60" class="rsvg"><path d="M0 30H40M220 30H260" stroke="#aab" stroke-width="4"/><rect x="40" y="10" width="180" height="40" rx="16" fill="#e8d9b0" stroke="#b9a878"/>${b.map((ci, k) => `<rect data-b="${k}" x="${62 + k * 24 + (k === b.length - 1 ? 14 : 0)}" y="10" width="9" height="40" fill="${COL[ci][1]}"/>`).join('')}</svg><div class="out" id="rbOut"></div>`;
+      $('rbox').innerHTML = `<div class="calc">${rows.join('')}</div><svg viewBox="0 0 260 60" class="rsvg"><path d="M0 30H40M220 30H260" stroke="#aaaabb" stroke-width="4"/><rect x="40" y="10" width="180" height="40" rx="16" fill="#e8d9b0" stroke="#b9a878"/>${b.map((ci, k) => `<rect data-b="${k}" x="${62 + k * 24 + (k === b.length - 1 ? 14 : 0)}" y="10" width="9" height="40" fill="${COL[ci][1]}"/>`).join('')}</svg><div class="out" id="rbOut"></div>`;
       $('rbox').querySelectorAll('select').forEach((s) => { s.onchange = () => { b[+s.dataset.k] = +s.value; upd(); }; });
       upd();
       function upd() {

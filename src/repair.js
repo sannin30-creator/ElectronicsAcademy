@@ -212,9 +212,9 @@
       let c = R.compOf(dev, job, idx, res); c = { ...c };
       if (f && f.clue === 'burnt') c.burnt = true;
       let g = EA.partG({ ...p, ref: refOf(idx) }, c);
-      if (f && f.clue === 'cracked' && tool === 'loupe') g += `<path transform="translate(${p.x} ${p.y})" d="M-14-12L-4-2L-12 4L2 14" stroke="#fff" stroke-width="2" fill="none" opacity=".8"/>`;
+      if (f && f.clue === 'cracked' && tool === 'loupe') g += `<path transform="translate(${p.x} ${p.y})" d="M-14-12L-4-2L-12 4L2 14" stroke="#ffffff" stroke-width="2" fill="none" opacity=".8"/>`;
       if (f && f.clue === 'oxid' && tool === 'loupe') g += `<g transform="translate(${p.x} ${p.y})" fill="#5dd6a8" opacity=".85"><circle cx="-8" cy="-6" r="3"/><circle cx="6" cy="4" r="4"/><circle cx="-2" cy="9" r="2.5"/><circle cx="10" cy="-8" r="2"/></g>`;
-      if (f && f.clue === 'cold' && tool === 'loupe') for (let i = 0; i < pinCount(idx); i++) { const P = EA.pinPos(p, i); g += `<g transform="translate(${P.x - p.x} ${P.y - p.y})"><circle r="11" fill="none" stroke="#b8b8b8" stroke-width="2.5" stroke-dasharray="4 3" opacity=".85"/><path d="M-7 -4L0 1L6 -7" stroke="#222" stroke-width="1.4" fill="none"/></g>`; }
+      if (f && f.clue === 'cold' && tool === 'loupe') for (let i = 0; i < pinCount(idx); i++) { const P = EA.pinPos(p, i); g += `<g transform="translate(${P.x - p.x} ${P.y - p.y})"><circle r="11" fill="none" stroke="#b8b8b8" stroke-width="2.5" stroke-dasharray="4 3" opacity=".85"/><path d="M-7 -4L0 1L6 -7" stroke="#222222" stroke-width="1.4" fill="none"/></g>`; }
       if (f && f.clue === 'bulged' && tool === 'loupe') g += `<g transform="translate(${p.x} ${p.y})"><ellipse cx="0" cy="-12" rx="9" ry="5" fill="#b9885a" opacity=".9"/></g>`;
       if (tool === 'loupe' && f && f.clue !== 'none') g += `<ellipse cx="${0}" cy="0" rx="46" ry="34" transform="translate(${p.x} ${p.y})" fill="none" stroke="#ffb84a" stroke-width="3" stroke-dasharray="6 4" class="rp-lring"/>`;
       svg += RepairArt.silk(p, refOf(idx)) + `<g class="rp-part" data-act="part" data-i="${idx}" style="cursor:pointer"><g filter="url(#ra-pds)">${g}</g><rect x="${p.x - 40}" y="${p.y - 34}" width="80" height="68" fill="transparent"/></g>`;
@@ -223,7 +223,7 @@
         svg += `<circle class="rp-pin${isR || isF ? ' red' : ''}${isB ? ' blk' : ''}" cx="${P.x}" cy="${P.y}" r="${isR || isB || isF ? 10 : 8}"/><circle data-act="pin" data-i="${idx}" data-p="${i}" cx="${P.x}" cy="${P.y}" r="17" fill="transparent" style="cursor:pointer"/>`;
       }
     });
-    const lead = (pos, red) => { const P = EA.pinPos(it(pos[0]), pos[1]), col = red ? '#e0353f' : '#2a2a30'; return `<path d="M${P.x} ${P.y}Q${P.x + 50} ${P.y - 90} ${red ? 880 : 925} -20" stroke="${col}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".92"/><g transform="translate(${P.x} ${P.y}) rotate(-35)"><rect x="-3.5" y="-36" width="7" height="28" rx="3" fill="${col}" stroke="#000" stroke-opacity=".4"/><path d="M-2 -8L0 1L2 -8Z" fill="#e6eaf0"/></g>`; };
+    const lead = (pos, red) => { const P = EA.pinPos(it(pos[0]), pos[1]), col = red ? '#e0353f' : '#2a2a30'; return `<path d="M${P.x} ${P.y}Q${P.x + 50} ${P.y - 90} ${red ? 880 : 925} -20" stroke="${col}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".92"/><g transform="translate(${P.x} ${P.y}) rotate(-35)"><rect x="-3.5" y="-36" width="7" height="28" rx="3" fill="${col}" stroke="#000000" stroke-opacity=".4"/><path d="M-2 -8L0 1L2 -8Z" fill="#e6eaf0"/></g>`; };
     const gp = R.gndPin(dev);
     if (probe.red && mine.has(probe.red[0])) svg += lead(probe.red, true);
     if (probe.black && mine.has(probe.black[0])) svg += lead(probe.black, false);

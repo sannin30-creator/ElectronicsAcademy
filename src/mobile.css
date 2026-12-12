@@ -1,0 +1,110 @@
+/* ===== Мобильная оболочка (body.mob): поле на весь экран, панели-листы, крупные кнопки ===== */
+.m-shell[hidden]{display:none}
+body:not(.mob) .m-shell{display:none}
+body.mob{--tsk:44px;--bar:56px;--nav:66px;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;font-size:15px}
+body.mob input,body.mob select,body.mob textarea{-webkit-user-select:text;user-select:text;font-size:16px}
+body.mob header,body.mob footer,body.mob main>aside.panel:first-child,body.mob .right,body.mob .toolbar{display:none!important}
+body.mob main{display:block;padding:0;margin:0;max-width:none}
+/* поле схемы: от верхней панели до нижней навигации */
+body.mob main>section.panel{position:fixed;left:0;right:0;top:calc(var(--bar) + var(--sat) + var(--tsk));bottom:calc(var(--nav) + var(--sab));padding:0;border:0;border-radius:0;background:#14100e;box-shadow:none;display:flex;flex-direction:column;overflow:hidden}
+body.mob .stage{flex:1;min-height:0;border-radius:0;border:0;box-shadow:none}
+body.mob .stage svg#work{width:100%;height:100%;aspect-ratio:auto;touch-action:none}
+body.mob .stage .zoombar{display:none}
+body.mob .scopebox{margin:0;border-radius:0;max-height:34%;overflow:auto}
+body.mob .m-info{flex:0 0 auto;display:flex;flex-direction:column;gap:5px;padding:6px 8px;background:#1d1815;border-top:1px solid #3d332b}
+body.mob .m-info .readout{margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+body.mob .m-info .metric{padding:5px 7px;border-radius:9px}
+body.mob .m-info .metric small{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.mob .m-info .metric strong{font-size:14px}
+body.mob .m-info .status{margin:0;padding:6px 9px;font-size:12.5px;line-height:1.3;border-radius:9px;max-height:56px;overflow:auto}
+body.mob footer{display:none}
+/* верхняя панель */
+.m-bar{position:fixed;left:0;right:0;top:0;z-index:48;height:calc(var(--bar) + var(--sat));padding:var(--sat) 8px 0;display:flex;align-items:center;gap:8px;background:linear-gradient(180deg,#2d241d,#1c1612);border-bottom:2px solid #c8783a;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.m-ico,.m-view{flex:0 0 auto;min-width:44px;height:44px;border-radius:12px;border:1px solid #5a4c41;background:linear-gradient(180deg,#3d342d,#2e2722);color:#fff3e0;font-size:22px;padding:0 8px;display:flex;align-items:center;justify-content:center;gap:5px}
+.m-view{font-size:19px}.m-view small{font-size:10.5px;color:#d8c8b4;max-width:62px;line-height:1.05;text-align:left}
+.m-title{flex:1;min-width:0;line-height:1.15}.m-title small{display:block;font-size:11px;color:#b9a994;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-title b{display:block;font-size:15px;color:#fff3e0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* плавающие кнопки на поле */
+.m-left,.m-right{position:fixed;z-index:44;display:flex;gap:10px}
+.m-left{left:10px;top:calc(var(--bar) + var(--sat) + var(--tsk) + 10px);flex-direction:column}
+.m-right{right:10px;top:calc(var(--bar) + var(--sat) + var(--tsk) + 10px);flex-direction:column}
+.m-left button,.m-right button{width:50px;height:50px;border-radius:15px;border:1px solid #6a5a4c;background:rgba(43,37,33,.92);color:#fff3e0;font-size:24px;padding:0;box-shadow:0 4px 12px rgba(0,0,0,.45);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center}
+.m-left button:active,.m-right button:active{transform:scale(.94)}
+.m-left button:disabled{opacity:.35}
+.m-left button.on{background:linear-gradient(180deg,#e0583f,#b13a26);border-color:#ff9a86;box-shadow:0 0 0 3px rgba(255,120,90,.35),0 4px 12px rgba(0,0,0,.45)}
+.m-wk{position:fixed;z-index:44;left:50%;transform:translateX(-50%);top:calc(var(--bar) + var(--sat) + var(--tsk) + 10px)}
+.m-wk .wk{display:flex;background:rgba(43,37,33,.94);border:1px solid #6a5a4c;border-radius:14px;padding:4px;gap:4px;box-shadow:0 4px 12px rgba(0,0,0,.45)}
+.m-wk .wk small{display:none}.m-wk .wk button{min-height:40px;padding:0 12px;border-radius:10px;font-size:14px}
+/* панель выбранной детали: прямо над нижней навигацией, кнопка «Удалить» рядом */
+.m-selbar{position:fixed;z-index:46;left:8px;right:8px;bottom:calc(var(--nav) + var(--sab) + var(--info,0px) + 8px);display:flex;align-items:center;gap:8px;padding:8px;background:rgba(40,33,28,.97);border:1px solid #7a5c44;border-radius:16px;box-shadow:0 8px 22px rgba(0,0,0,.55)}
+.m-selbar[hidden]{display:none}
+.m-selbar b{flex:1;min-width:0;font-size:14px;color:#fff3e0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-selbar button{height:46px;min-width:46px;padding:0 12px;border-radius:12px;border:1px solid #6a5a4c;background:linear-gradient(180deg,#3d342d,#2e2722);color:#fff3e0;font-size:14px;font-weight:600}
+.m-selbar button.danger{background:linear-gradient(180deg,#d9503a,#a93522);border-color:#ff9a86}
+/* нижняя навигация */
+.m-nav{position:fixed;z-index:50;left:0;right:0;bottom:0;height:calc(var(--nav) + var(--sab));padding:6px 6px var(--sab);display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:linear-gradient(180deg,#2a221c,#17120f);border-top:2px solid #c8783a}
+.m-nav button{border:1px solid #4d4036;border-radius:14px;background:#2b2420;color:#f6e8d4;font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0}
+.m-nav button span{font-size:22px;line-height:1}
+.m-nav button.on{background:linear-gradient(180deg,#6b4521,#4b2f16);border-color:#ffb454}
+.m-nav button.go{background:linear-gradient(180deg,#d98a3a,#a95f1e);border-color:#f0b36a;color:#fff7ea}
+.m-nav button.ok{border-color:#4bd49a}
+.m-nav button:active{transform:scale(.96)}
+.m-toast{position:fixed;z-index:60;left:50%;top:calc(var(--bar) + var(--sat) + var(--tsk) + 78px);transform:translate(-50%,12px);max-width:90%;background:rgba(20,15,12,.95);border:1px solid #c8783a;color:#fff3e0;padding:10px 16px;border-radius:14px;font-size:14px;text-align:center;opacity:0;pointer-events:none;transition:all .2s}
+.m-toast.show{opacity:1;transform:translate(-50%,0)}
+/* листы */
+.m-sheet{position:fixed;z-index:49;left:0;right:0;bottom:calc(var(--nav) + var(--sab));max-height:calc(100dvh - var(--bar) - var(--sat) - var(--nav) - var(--sab) - 8px);height:62dvh;display:flex;flex-direction:column;background:linear-gradient(180deg,#322b26,#231d19);border-top:2px solid #c8783a;border-radius:20px 20px 0 0;box-shadow:0 -12px 34px rgba(0,0,0,.6);animation:mUp .2s ease-out;transition:transform .15s}
+@keyframes mUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.m-sheet.m-parts{height:56dvh}.m-sheet.m-menu{height:72dvh}
+.m-shead{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:16px 14px 8px;position:relative;touch-action:none}
+.m-grab{position:absolute;left:50%;top:6px;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:#7a6a5c}
+.m-shead b{flex:1;font-size:17px;color:#fff3e0}
+.m-x{width:44px;height:44px;border-radius:12px;border:1px solid #5a4c41;background:#2e2722;color:#fff3e0;font-size:20px}
+.m-sbody{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 12px 16px;overscroll-behavior:contain}
+.m-sbody .panel{background:transparent;border:0;box-shadow:none;padding:4px 0;margin:0}
+.m-sbody .panel.gap{margin-top:8px}
+.m-sbody h2{display:none}
+.m-hint{margin:0 0 8px;font-size:13px;color:#cdbfae}
+.m-sbody{overflow-x:hidden}
+.m-sbody .palette{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.m-sbody .palette button{min-width:0;width:auto}
+.m-sbody .palette button.ptile{padding:7px 4px 8px;font-size:12.5px;border-radius:14px;min-height:92px}
+.m-sbody .pthumb{height:60px}
+.m-sbody .btn,.m-sbody select,.m-sbody input[type=number]{min-height:46px;border-radius:12px}
+.m-sbody .lnav .btn{min-height:46px;min-width:50px}
+.m-sbody .check li{padding:10px;font-size:14px}
+.m-sbody .opts .btn{min-height:50px;white-space:normal}
+.m-sec{margin:14px 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#d9a05a}
+.m-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.m-tile{display:flex;align-items:center;gap:10px;min-height:58px;padding:8px 12px;text-align:left;border-radius:14px;border:1px solid #5a4c41;background:linear-gradient(180deg,#3d342d,#2e2722);color:#fff3e0}
+.m-tile span{font-size:24px}.m-tile b{font-size:13.5px;font-weight:600;line-height:1.15}
+.m-select{width:100%;min-height:48px;border-radius:12px;background:#1d1814;color:#fff3e0;border:1px solid #54473d;padding:0 10px}
+/* большие окна приложения (справочник, мастерская, путь, путеводитель): на весь экран с запасом под вырезы */
+body.mob #lib,body.mob #rp,body.mob #gd,body.mob #lab,body.mob .pz-ov,body.mob #frRoot{padding-top:var(--sat);padding-bottom:var(--sab)}
+
+body:not(.mob) .m-info{display:none}
+
+.m-wk .wk[hidden]{display:none}
+/* Справочник на телефоне: компактная шапка, вкладки и список деталей полосами с прокруткой вбок */
+body.mob #lib .lib-head{flex-wrap:wrap;gap:6px 8px;padding:8px 10px}
+body.mob #lib .lib-head h2{font-size:17px;flex:1}
+body.mob #lib #libClose{order:2;min-height:44px}
+body.mob #lib .lib-tabs{order:3;flex:0 0 100%;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+body.mob #lib .lib-tabs button{flex:0 0 auto;min-height:42px;white-space:nowrap}
+body.mob #lib .lib-body{padding:10px}
+body.mob #lib .lib-cols{flex-direction:column;gap:10px}
+body.mob #lib .lib-list{position:static;flex:none;width:100%;max-height:none;display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;overflow-y:hidden;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+body.mob #lib .lib-list>*{flex:0 0 auto}
+body.mob #lib .lib-list input{width:150px;margin:0;min-height:42px}
+body.mob #lib .lib-list h4{align-self:center;margin:0 2px;white-space:nowrap}
+body.mob #lib .lib-list button{white-space:nowrap;min-height:42px;border-radius:21px;padding:0 14px}
+body.mob #lib .pics{flex-direction:column}
+
+.m-task{position:fixed;z-index:47;left:0;right:0;top:calc(var(--bar) + var(--sat));height:var(--tsk);display:flex;align-items:center;gap:8px;padding:0 12px;border:0;border-bottom:1px solid #4a3f37;background:linear-gradient(180deg,#3a2f26,#2a2019);color:#fff3e0;text-align:left;font-size:13.5px}
+.m-task{background:#2f261f}
+.m-task .m-tk{font-size:18px}.m-task #mTaskT{flex:1;min-width:0;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.m-task .m-more{flex:0 0 auto;color:#ffb454;font-weight:700;font-size:13px}
+.m-task.ok{background:#173b2c}.m-task.ok .m-more{color:#6ee7a8}
+body:not(.mob) .m-task{display:none}
+body.mob #lib .li{width:auto;white-space:nowrap}
+body.mob .m-sbody #meterGfx{display:flex;justify-content:center}
+body.mob .m-sbody #meterGfx svg{width:auto;max-width:64%;max-height:300px;aspect-ratio:auto}
