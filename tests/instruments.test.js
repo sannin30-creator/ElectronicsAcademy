@@ -1,0 +1,11 @@
+const assert = require('assert');
+const I = require('../src/real-instruments.js');
+assert.deepStrictEqual(I.fromText('4.50 В'), { num: '4.5', unit: 'V' });
+assert.deepStrictEqual(I.fromText('12.3 мА'), { num: '12.3', unit: 'mA' });
+assert.deepStrictEqual(I.fromText('330 Ω'), { num: '330', unit: 'Ω' });
+assert.strictEqual(I.fromText('∞').num, 'OL');
+assert.strictEqual(I.fromText('—').num, '');
+for (const m of ['off', 'V', 'A', 'R', 'diode']) assert(/<svg/.test(I.multimeter({ mode: m, num: '1.23', unit: 'V' })));
+assert(/<svg/.test(I.analog({ kind: 'V', value: 3 })) && /<g/.test(I.analogMini(2)));
+const R = global.window = undefined;
+console.log('instruments: OK');

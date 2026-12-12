@@ -57,7 +57,7 @@
     return `rgb(${c(16)},${c(8)},${c(0)})`;
   }
 
-  const defs = () => `<filter id="shd" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="1.5" dy="3" stdDeviation="2" flood-color="#000" flood-opacity=".35"/></filter>
+  const defs = () => (root.RealParts ? root.RealParts.defs() : '') + `<filter id="shd" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="1.5" dy="3" stdDeviation="2" flood-color="#000" flood-opacity=".35"/></filter>
     <filter id="spr-dim"><feColorMatrix type="matrix" values=".45 0 0 0 0  0 .45 0 0 0  0 0 .45 0 0  0 0 0 1 0"/></filter><filter id="spr-warm"><feColorMatrix type="matrix" values="1.1 0 0 0 .05  0 1.05 0 0 .04  0 0 .85 0 0  0 0 0 1 0"/></filter><filter id="spr-blue"><feColorMatrix type="hueRotate" values="215"/></filter><filter id="spr-bluedim"><feColorMatrix type="hueRotate" values="215"/><feColorMatrix type="matrix" values=".45 0 0 0 0  0 .45 0 0 0  0 0 .45 0 0  0 0 0 1 0"/></filter>
     <linearGradient id="gBeige" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1d9a8"/><stop offset=".55" stop-color="#d9b98a"/><stop offset="1" stop-color="#b8936a"/></linearGradient>
     <linearGradient id="gBat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4f78"/><stop offset="1" stop-color="#1c2840"/></linearGradient>
@@ -310,12 +310,17 @@
     }
     return null;
   }
-  function symbol(it, c) { let r = null; try { r = spriteSymbol(it, c); } catch (e) { r = null; } return r !== null ? r : symbolFlat(it, c); }
+  function symbol(it, c) {
+    let r = null;
+    try { r = root.RealParts ? root.RealParts.symbol(it, c) : null; } catch (e) { r = null; }
+    if (r === null) { try { r = spriteSymbol(it, c); } catch (e) { r = null; } }
+    return r !== null ? r : symbolFlat(it, c);
+  }
 
   // тёмный верстак и зелёная печатная плата с золотыми контактными площадками (как в игре «Собери схему»)
   function background(W, H) {
     let pads = '', grain = '';
-    for (let x = 58; x < W - 40; x += 40) for (let y = 70; y < H - 50; y += 40) pads += `<circle cx="${x}" cy="${y}" r="7.5" fill="#d9b24c" stroke="#7a5d14" stroke-width="1"/><circle cx="${x}" cy="${y}" r="3" fill="#0d3a1c"/>`;
+    for (let x = 58; x < W - 40; x += 40) for (let y = 70; y < H - 50; y += 40) pads += `<circle cx="${x}" cy="${y}" r="4.6" fill="#b88a3a" fill-opacity=".75" stroke="#5a3d0e" stroke-width=".8"/><circle cx="${x}" cy="${y}" r="1.8" fill="#0b3017"/>`;
     for (let y = 4; y < H; y += 11) grain += `<path d="M0 ${y}Q${W / 4} ${y + 3} ${W / 2} ${y}T${W} ${y}" stroke="#000" stroke-opacity="${(0.05 + 0.05 * ((y / 11) % 3)).toFixed(2)}" stroke-width="2" fill="none"/>`;
     const mh = [[34, 30], [W - 34, 30], [34, H - 30], [W - 34, H - 30]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="11" fill="#d9b24c" stroke="#7a5d14" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="5" fill="#10130f"/>`).join('');
     return `<defs><linearGradient id="rbWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2118"/><stop offset="1" stop-color="#15110d"/></linearGradient><linearGradient id="rbPcb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#26a04f"/><stop offset=".55" stop-color="#1b8240"/><stop offset="1" stop-color="#146a33"/></linearGradient></defs>` +
@@ -323,7 +328,7 @@
       `<rect x="20" y="22" width="${W - 36}" height="${H - 28}" rx="14" fill="#000" opacity=".45"/><rect x="18" y="14" width="${W - 36}" height="${H - 28}" rx="14" fill="#0e4a24"/>` +
       `<rect x="18" y="14" width="${W - 36}" height="${H - 32}" rx="14" fill="url(#rbPcb)" stroke="#5fd18a" stroke-opacity=".5" stroke-width="2"/>` +
       `<path d="M40 ${H / 2}H${W - 40}M${W / 2} 40V${H - 52}" stroke="#2e9c58" stroke-opacity=".45" stroke-width="1" stroke-dasharray="2 8"/><g>${pads}</g>${mh}` +
-      `<text x="${W / 2}" y="${H - 22}" text-anchor="middle" fill="#e9f7ee" fill-opacity=".8" font-size="11">Красный провод — «+» источника · чёрный — «−» и земля · остальные цвета — разные узлы</text>`;
+      `<text x="${W / 2}" y="${H - 22}" text-anchor="middle" fill="#e9f7ee" fill-opacity=".8" font-size="11">Медные дорожки платы соединяют выводы деталей · жёлтое свечение — течёт ток</text>`;
   }
 
   function esc(s) { return String(s).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m])); }

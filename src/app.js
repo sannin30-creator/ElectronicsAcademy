@@ -98,15 +98,22 @@ function wirePts(w) {
   const p = pinPos(a, w.ai), q = pinPos(b, w.bi), ST = 18;
   const VEC = { '-1': [-1, 0], 1: [1, 0], 0: [0, -1], 2: [0, 1] };
   if (ui.mode === 'real') {
-    // гибкий провод: кривая Безье, провисающая вниз (у каждого провода своя «глубина»)
-    const dist = Math.hypot(q.x - p.x, q.y - p.y), k = Math.max(30, dist * 0.3), sag = 26 + ((w.id || 0) % 5) * 13 + dist * 0.1;
-    const d0 = VEC[p.dir], d3 = VEC[q.dir];
-    const c1 = { x: p.x + d0[0] * k, y: p.y + d0[1] * k + (p.dir === 0 ? 0 : sag) }, c2 = { x: q.x + d3[0] * k, y: q.y + d3[1] * k + (q.dir === 0 ? 0 : sag) };
-    const out = [];
-    for (let i = 0; i <= 30; i++) {
-      const t = i / 30, u = 1 - t;
-      out.push({ x: u * u * u * p.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * q.x, y: u * u * u * p.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * q.y });
+    // дорожка печатной платы: выход от контакта, ломаная с углами по 45° (как у настоящих плат)
+    const lane = (((w.id || 0) % 4) - 1.5) * 7, vert = p.dir === 0 || p.dir === 2;
+    const ps = { x: p.x + VEC[p.dir][0] * 14, y: p.y + VEC[p.dir][1] * 14 }, qs = { x: q.x + VEC[q.dir][0] * 14, y: q.y + VEC[q.dir][1] * 14 };
+    let raw;
+    if (vert) { const my = (ps.y + qs.y) / 2 + lane; raw = [p, ps, { x: ps.x, y: my }, { x: qs.x, y: my }, qs, q]; }
+    else { const mx = (ps.x + qs.x) / 2 + lane; raw = [p, ps, { x: mx, y: ps.y }, { x: mx, y: qs.y }, qs, q]; }
+    const clean = raw.filter((pt, i) => i === 0 || Math.hypot(pt.x - raw[i - 1].x, pt.y - raw[i - 1].y) > 0.5);
+    const out = [clean[0]];
+    for (let i = 1; i < clean.length - 1; i++) {
+      const A = clean[i - 1], B = clean[i], C = clean[i + 1];
+      const l1 = Math.hypot(B.x - A.x, B.y - A.y), l2 = Math.hypot(C.x - B.x, C.y - B.y), cut = Math.min(9, l1 / 2, l2 / 2);
+      const ux = (A.x - B.x) / l1, uy = (A.y - B.y) / l1, vx2 = (C.x - B.x) / l2, vy2 = (C.y - B.y) / l2;
+      if (Math.abs(ux * vx2 + uy * vy2) > 0.99) { out.push(B); continue; } // прямой участок
+      out.push({ x: B.x + ux * cut, y: B.y + uy * cut }, { x: B.x + vx2 * cut, y: B.y + vy2 * cut });
     }
+    out.push(clean[clean.length - 1]);
     return out;
   }
   const stub = (pt) => ({ x: pt.x + VEC[pt.dir][0] * ST, y: pt.y + VEC[pt.dir][1] * ST, h: pt.dir === -1 || pt.dir === 1 });
@@ -356,6 +363,10 @@ function updateMeter() {
     else { val = S.fmtR(report.resistance); info = 'Эквивалентное сопротивление: U / I.'; }
   }
   $('meterWhat').textContent = what; $('meterVal').textContent = val; $('meterInfo').textContent = info;
+  if (window.Instruments && $('meterGfx')) {
+    const f = Instruments.fromText(val), m = mode === 'voltage' ? 'V' : mode === 'current' ? 'A' : 'R';
+    $('meterGfx').innerHTML = Instruments.multimeter({ mode: m, num: f.num, unit: f.unit, attrs: { V: 'data-mm="voltage"', A: 'data-mm="current"', R: 'data-mm="resistance"' } });
+  }
   const pl = $('propLive');
   if (pl && sel && sel.type !== 'ground') { const c = report.sim.comps[sel.id]; pl.textContent = `U = ${S.fmtV(c.v)}, I = ${S.fmtA(Math.abs(c.i))}, P = ${(c.power || 0).toFixed(3)} Вт`; }
 }
@@ -638,8 +649,8 @@ function draw() {
   <filter id="glw" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3"/></filter>
   <radialGradient id="gl-lamp"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".95"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/></radialGradient>
   ${Object.entries(LED_COLORS).map(([k, c]) => `<radialGradient id="gl-${k}"><stop offset="0" stop-color="${c.hex}" stop-opacity=".95"/><stop offset="1" stop-color="${c.hex}" stop-opacity="0"/></radialGradient>`).join('')}${Real.defs()}</defs>`;
-  const real = ui.mode === 'real';
-  o += real ? Real.background(W, H) : `<rect width="${W}" height="${H}" fill="url(#bgg)"/><rect width="${W}" height="${H}" fill="url(#spot)"/><rect width="${W}" height="${H}" fill="url(#dots)"/><rect width="${W}" height="${H}" fill="url(#vig)" pointer-events="none"/>`;
+  const real = ui.mode === 'real', paper = ui.mode === 'paper';
+  o += paper ? Paper.background(W, H, state.items) : real ? Real.background(W, H) : `<rect width="${W}" height="${H}" fill="url(#bgg)"/><rect width="${W}" height="${H}" fill="url(#spot)"/><rect width="${W}" height="${H}" fill="url(#dots)"/><rect width="${W}" height="${H}" fill="url(#vig)" pointer-events="none"/>`;
   const wcol = real ? Real.wireColors(state) : null;
   const isShort = report.level === 'error' && /Короткое/.test(report.msg || '');
   const it0 = (it) => ({ x: it.x, y: it.y });
@@ -652,13 +663,17 @@ function draw() {
     const cnt = (id, pin) => state.wires.filter((x) => (x.a === id && x.ai === pin) || (x.b === id && x.bi === pin)).length || 1;
     const fa = -(report.sim.pinIn[`${w.a}:${w.ai}`] || 0) / cnt(w.a, w.ai), fb = (report.sim.pinIn[`${w.b}:${w.bi}`] || 0) / cnt(w.b, w.bi);
     const f = (fa + fb) / 2, live = Math.abs(f) > S.FLOW_A;
-    if (real) {
-      const rd = 'M' + pts.map((pt) => `${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join('L'), base = (isShort && live) ? '#ff6a2b' : (wcol.get(w.id) || '#3d8bfd');
-      o += `<path d="${rd}" transform="translate(1.5 3)" stroke="#000" stroke-opacity=".25" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
-        (selW ? `<path d="${rd}" stroke="#ffd166" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` : '') +
-        `<path d="${rd}" stroke="${Real.shade(base, 0.55)}" stroke-width="7.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="${rd}" stroke="${base}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
-        `<path d="${rd}" transform="translate(-.8 -1.2)" stroke="#fff" stroke-opacity=".28" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
-      if (live) o += `<path class="flow" data-dir="${f > 0 ? 1 : -1}" d="${rd}" stroke="#fffbd0" stroke-width="2.6" fill="none" stroke-dasharray="1 12" stroke-linecap="round"/>`;
+    if (paper) {
+      o += `<path d="${d}" stroke="${selW ? '#d33' : '#141414'}" stroke-width="${selW ? 3 : 2}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    } else if (real) {
+      const rd = 'M' + pts.map((pt) => `${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join('L'), hot = isShort && live;
+      const cu = hot ? ['#ff6a2b', '#ffb36b'] : ['#b8742a', '#e3a24f'];
+      o += `<path d="${rd}" stroke="#06220f" stroke-opacity=".55" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` + // маска/тень
+        (selW ? `<path d="${rd}" stroke="#ffd166" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".9"/>` : '') +
+        `<path d="${rd}" stroke="${cu[0]}" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
+        `<path d="${rd}" stroke="${cu[1]}" stroke-width="5.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
+        `<path d="${rd}" transform="translate(-.9 -1)" stroke="#fff6dc" stroke-opacity=".55" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+      if (live) o += `<path d="${rd}" stroke="#fff3b0" stroke-opacity="${Math.min(0.55, 0.2 + Math.abs(f) * 4).toFixed(2)}" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#glw)"/><path class="flow" data-dir="${f > 0 ? 1 : -1}" d="${rd}" stroke="#fffbe6" stroke-width="2.6" fill="none" stroke-dasharray="1 12" stroke-linecap="round"/>`;
     } else {
       o += `<path d="${d}" stroke="#040a12" stroke-opacity=".75" stroke-width="8.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
       if (live) o += `<path d="${d}" stroke="#35f0a8" stroke-opacity="${Math.min(0.5, 0.18 + Math.abs(f) * 4).toFixed(2)}" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#glw)"/>`;
@@ -686,7 +701,23 @@ function draw() {
       for (let i = 0; i < pinCount(it); i++) {
         if (hiddenPin(it, i)) continue;
         const p = pinPos(it, i), act = (ui.pending && ui.pending.id === it.id && ui.pending.pin === i) || (ui.wiring && ui.wiring.from.id === it.id && ui.wiring.from.pin === i);
-        o += `<circle cx="${p.x}" cy="${p.y}" r="${act ? 8 : 6.5}" fill="${act ? '#ffd166' : '#d9a441'}" stroke="#6b4a10" stroke-width="1.5"/><circle cx="${p.x}" cy="${p.y}" r="2.4" fill="#3b2d0d"/>`;
+        o += `<circle cx="${p.x}" cy="${p.y}" r="${act ? 10 : 8.6}" fill="${act ? '#ffd166' : '#e3a24f'}" stroke="#7a4a14" stroke-width="1.6"/><circle cx="${p.x - 1.2}" cy="${p.y - 1.4}" r="6" fill="#f3c47a" fill-opacity=".55"/><circle cx="${p.x}" cy="${p.y}" r="3" fill="#10200f" stroke="#caa04a" stroke-width=".8"/>`;
+      }
+      continue;
+    }
+    if (paper) {
+      const rf = Paper.ref(it), vv = Paper.val(it);
+      o += `<g transform="translate(${it.x} ${it.y})">${sel ? '<rect x="-46" y="-34" width="92" height="68" rx="6" fill="#2b8fd0" fill-opacity=".08" stroke="#2b8fd0" stroke-width="1.2" stroke-dasharray="5 4"/>' : ''}${Paper.sym(symbol(it, c))}</g>`;
+      if (rf) o += `<text x="${it.x}" y="${top + 6}" text-anchor="middle" fill="#111" font-size="13" font-weight="700" font-style="italic" font-family="'Times New Roman',Georgia,serif">${esc(rf)}</text>`;
+      if (vv) o += `<text x="${it.x}" y="${it.y + bot}" text-anchor="middle" fill="#333" font-size="11" font-style="italic" font-family="'Times New Roman',Georgia,serif">${esc(vv)}</text>`;
+      for (let i = 0; i < pinCount(it); i++) {
+        if (hiddenPin(it, i)) continue;
+        const p = pinPos(it, i), n = state.wires.filter((x) => (x.a === it.id && x.ai === i) || (x.b === it.id && x.bi === i)).length;
+        const act = (ui.pending && ui.pending.id === it.id && ui.pending.pin === i) || (ui.wiring && ui.wiring.from.id === it.id && ui.wiring.from.pin === i);
+        if (act) o += `<circle cx="${p.x}" cy="${p.y}" r="8" fill="#ffd166" fill-opacity=".6" stroke="#b8860b"/>`;
+        else if (n >= 2) o += `<circle cx="${p.x}" cy="${p.y}" r="3.6" fill="#141414"/>`;
+        else if (n === 0) o += `<circle cx="${p.x}" cy="${p.y}" r="4.2" fill="#fff" stroke="#2b6ea5" stroke-width="1.4"/>`;
+        if (['opamp', 'gate', 'dff', 'timer555', 'relay', 'seg7', 'bar'].includes(it.type) && (p.dir === -1 || p.dir === 1)) o += `<text x="${p.x + (p.dir === -1 ? 6 : -6)}" y="${p.y - 3}" text-anchor="${p.dir === -1 ? 'start' : 'end'}" fill="#444" font-size="8" font-style="italic" font-family="'Times New Roman',Georgia,serif">${TYPES[it.type].pins[i]}</text>`;
       }
       continue;
     }
@@ -1007,7 +1038,7 @@ $('topView').onclick = () => setTilt(false);
 })();
 function setMode(m) {
   ui.mode = m;
-  $('breadboard').classList.toggle('active', m === 'real'); $('schematic').classList.toggle('active', m !== 'real');
+  $('breadboard').classList.toggle('active', m === 'real'); $('schematic').classList.toggle('active', m !== 'real' && m !== 'paper'); $('paperBtn').classList.toggle('active', m === 'paper');
   try { localStorage.setItem('ea_view', m); } catch (err) { /* не критично */ }
   if (m !== 'real') tilt.on = false;
   applyTilt();
@@ -1015,7 +1046,9 @@ function setMode(m) {
 }
 $('schematic').onclick = () => setMode('schematic');
 $('breadboard').onclick = () => setMode('real');
+$('paperBtn').onclick = () => setMode('paper');
 $('meter').onchange = updateMeter;
+if ($('meterGfx')) $('meterGfx').onclick = (e) => { const t = e.target.closest('[data-mm]'); if (t) { $('meter').value = t.dataset.mm; updateMeter(); if (window.Sound) Sound.sfx('tick'); } };
 
 $('save').onclick = () => {
   const a = document.createElement('a');
@@ -1204,5 +1237,5 @@ window.EA = {
   },
   progress() { return { done: prog.done, lessons: Lessons.LESSONS.map((l) => ({ id: l.id, title: l.title, puzzle: !!l.stars, stars: l.stars || 0 })) }; },
 };
-try { if (localStorage.getItem('ea_view') === 'real') setMode('real'); } catch (e) { /* не критично */ }
+try { { const v = localStorage.getItem('ea_view'); if (v === 'real' || v === 'paper') setMode(v); } } catch (e) { /* не критично */ }
 })();

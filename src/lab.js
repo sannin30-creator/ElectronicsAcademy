@@ -97,7 +97,10 @@
 
   function paintLcd() {
     const l = $('labLcd'); if (!l || !reading) return;
-    if (l.textContent !== reading.text) { l.textContent = reading.text; if (reading.beep) sfx('beep'); }
+    if (window.Instruments) {
+      const key = mode + '|' + reading.text + '|' + (reading.beep ? 1 : 0) + (red || black ? 1 : 0);
+      if (l.dataset.key !== key) { const f = Instruments.fromText(reading.text); l.dataset.key = key; l.innerHTML = Instruments.multimeter({ mode, num: f.num, unit: f.unit, beep: !!reading.beep, probes: !!(red || black), attrs: { V: 'data-m="V"', A: 'data-m="A"', R: 'data-m="R"' } }); if (reading.beep) sfx('beep'); }
+    } else if (l.textContent !== reading.text) { l.textContent = reading.text; if (reading.beep) sfx('beep'); }
     l.classList.toggle('bad', !!reading.bad); l.classList.toggle('beep', !!reading.beep);
     const h = $('labHint'); if (h && h.textContent !== reading.hint) h.textContent = reading.hint || '';
   }
@@ -127,7 +130,7 @@
     if (vals) h += `<label>Номинал <select id="labVal">${vals.map((v) => `<option value="${v}"${String(v) === String(val) ? ' selected' : ''}>${esc(cur[4](v))}</option>`).join('')}</select></label>`;
     h += `<label>Количество <span class="lab-qty"><button class="btn inline" data-q="-1">−</button><b id="labQty">${qty}</b><button class="btn inline" data-q="1">+</button></span></label><button class="btn primary" id="labAdd">➕ Положить на стол</button></div>`;
     h += `<div class="lab-sec"><b>Наборы</b><div class="lab-kits">${Object.entries(KITS).map(([k, v]) => `<button class="btn inline" data-kit="${k}">${v.name}</button>`).join('')}</div><button class="btn inline" id="labClear">🧹 Очистить стол</button></div>`;
-    h += `<div class="lab-sec lab-meter"><b>Мультиметр</b><div class="lab-lcd" id="labLcd">— — —</div><div class="lab-modes"><button class="btn inline${mode === 'V' ? ' on' : ''}" data-m="V">V</button><button class="btn inline${mode === 'A' ? ' on' : ''}" data-m="A">A</button><button class="btn inline${mode === 'R' ? ' on' : ''}" data-m="R">Ω</button></div><div class="lab-modes"><button class="btn inline${probeMode ? ' on' : ''}" id="labProbe">${probeMode ? '🔴⚫ Режим замеров' : '✋ Режим правки'}</button><button class="btn inline" id="labReset">Снять щупы</button></div><small id="labHint"></small></div>`;
+    h += `<div class="lab-sec lab-meter"><b>Мультиметр</b><div class="mm-real" id="labLcd" data-lcd>${window.Instruments ? Instruments.multimeter({ mode, num: '', unit: '', probes: !!(red || black), attrs: { V: 'data-m="V"', A: 'data-m="A"', R: 'data-m="R"' } }) : '— — —'}</div><div class="lab-modes"><button class="btn inline${mode === 'V' ? ' on' : ''}" data-m="V">V</button><button class="btn inline${mode === 'A' ? ' on' : ''}" data-m="A">A</button><button class="btn inline${mode === 'R' ? ' on' : ''}" data-m="R">Ω</button></div><div class="lab-modes"><button class="btn inline${probeMode ? ' on' : ''}" id="labProbe">${probeMode ? '🔴⚫ Режим замеров' : '✋ Режим правки'}</button><button class="btn inline" id="labReset">Снять щупы</button></div><small id="labHint"></small></div>`;
     h += '<small class="lab-note">Режим замеров: клик по выводу детали ставит щуп (красный, затем чёрный). Режим правки: перетаскивай детали и соединяй выводы проводами, как обычно. Выключатель можно щёлкать в обоих режимах.</small>';
     panel.innerHTML = h; reading = null; paintLcd(); const l = measure(); reading = l; paintLcd();
   }
