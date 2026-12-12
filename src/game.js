@@ -43,8 +43,9 @@
 
   // ---------- карта ----------
   function actState() {
-    let prevOK = true;
+    let prevOK = true; // все предыдущие акты пройдены (нужно только для пометки «для опытных»)
     return CD.ACTS.map((a) => {
+      const chainOK = true; // внутри акта шаги идут по порядку, но первый шаг каждого акта открыт всегда
       const main = [], pending = [];
       let blocked = false, pendingFork = null;
       a.steps.forEach((s) => {
@@ -69,16 +70,16 @@
         if (typeof m === 'string') { const i = info(m); n = { ...i, done: isDone(m), skipped: isSkipped(m) && !isDone(m) }; }
         else if (m.fork) { n = { sid: 'F:' + m.fork.fork, t: 'F', title: 'Выбор пути', fork: m.fork, done: false, skipped: false }; }
         else { const o = m.forkDone.options.find((x) => x.id === m.opt) || m.forkDone.options[0]; n = { sid: 'F:' + m.forkDone.fork, t: 'F', title: 'Путь: ' + o.title, done: true, skipped: false, chosen: true }; }
-        n.open = gs.free || (prevOK && !blocked) || false;
+        n.open = gs.free || (chainOK && !blocked) || false;
         const ok = n.done || n.skipped;
         if (ok) n.open = true;
-        if (!ok && !blocked) { blocked = true; if (prevOK || gs.free) { n.open = true; cur = n; } }
+        if (!ok && !blocked) { blocked = true; if (chainOK || gs.free) { n.open = true; cur = n; } }
         else if (!ok) n.open = gs.free;
         nodes.push(n);
       });
       const complete = nodes.every((n) => n.done || n.skipped);
       const sideNodes = side.map((g) => ({ ...g, nodes: g.steps.map((s) => ({ ...info(s), done: isDone(s), skipped: isSkipped(s) && !isDone(s), open: true, side: true })) }));
-      const act = { ...a, nodes, complete, cur, side: sideNodes, open: gs.free || prevOK, pendingFork };
+      const act = { ...a, nodes, complete, cur, side: sideNodes, open: true, advanced: !prevOK, pendingFork };
       prevOK = prevOK && complete;
       return act;
     });
@@ -211,12 +212,12 @@
     b.innerHTML = `<div class="lib-page">
       <div class="hero"><div class="rk">${R[k][1]}</div><div class="hi"><b>${R[k][2]}</b><span>${xp} XP${nx ? ` · до звания «${nx[2]}»: ${nx[0] - xp}` : ' · высшее звание!'}</span><div class="bar"><i style="width:${pct}%"></i></div></div>
         <div class="hn">${nn ? `<button class="btn primary" id="gNext">▶ Продолжить<br><small>${ICON[nn.t]} ${esc(nn.title)}</small></button>` : finished ? '<b>🎉 Путь пройден!</b>' : ''}</div></div>
-      <p class="muted">Ты идёшь от основ электричества до чтения и разработки схем. Шаги открываются строго по порядку: знакомство с идеей, потом практика, потом проверка. Если задание не получается, его можно пропустить кнопкой ⏭ рядом с ним. Выполнено ${dn} из ${steps.length}.${finished ? ' Ты прошёл всё: теперь ты умеешь читать, чинить и проектировать схемы.' : ''}</p>
+      <p class="muted">Ты идёшь от основ электричества до чтения и разработки схем. Внутри акта шаги идут по порядку: идея, практика, проверка. А первый шаг любого акта открыт сразу — если основы тебе знакомы, начинай с нужного раздела (🚀). Если задание не получается, его можно пропустить кнопкой ⏭ рядом с ним. Выполнено ${dn} из ${steps.length}.${finished ? ' Ты прошёл всё: теперь ты умеешь читать, чинить и проектировать схемы.' : ''}</p>
       ${st.map((a, ai) => {
         const d = a.nodes.filter((n) => n.done || n.skipped).length, curAct = !a.complete && a.open && nn && a.cur === nn;
-        return `<details class="act${a.open ? '' : ' lock'}${a.complete ? ' ok' : ''}" data-ai="${ai}"${curAct ? ' open' : ''}><summary><span class="ai">${a.open ? a.icon : '🔒'}</span><b>Акт ${ai + 1}. ${esc(a.title)}</b> <small>${d}/${a.nodes.length}${a.complete ? ' ✅' : ''}</small></summary>
+        return `<details class="act${a.open ? '' : ' lock'}${a.complete ? ' ok' : ''}" data-ai="${ai}"${curAct ? ' open' : ''}><summary><span class="ai">${a.advanced && !a.complete && d === 0 ? '🚀' : a.icon}</span><b>Акт ${ai + 1}. ${esc(a.title)}</b> <small>${d}/${a.nodes.length}${a.complete ? ' ✅' : ''}</small></summary>
           <p class="story">${esc(a.story)}</p>
-          ${a.open ? '' : '<p class="muted">Откроется, когда ты пройдёшь предыдущий акт.</p>'}
+          ${a.advanced && !a.complete && d === 0 ? '<p class="adv">🚀 <b>Для опытных:</b> этот акт можно начать сразу. Пройди его первую задачу — откроется вторая, и так по цепочке. Основы предыдущих актов можно пройти позже.</p>' : ''}
           <div class="nodes">${a.nodes.map((n, ni) => nodeHtml(n, a.cur === n, ai, ni)).join('')}</div>
           ${a.cur && a.cur.t === 'F' && (a.open || gs.free) ? `<div class="forkbox"><h4>🔀 ${esc(a.cur.fork.prompt)}</h4><div class="forkopts">${a.cur.fork.options.map((o) => `<button class="forkopt" data-fork="${esc(a.cur.fork.fork)}" data-opt="${esc(o.id)}"><b>${esc(o.title)}</b><span>${esc(o.desc)}</span><small>${o.steps.length} шагов</small></button>`).join('')}</div></div>` : ''}
           ${a.side.length ? `<h5>Побочные задания (по желанию, дают бонусный опыт)</h5>${a.side.map((g, gi) => `<div class="side"><b>${esc(g.title)}</b> <span class="muted">${esc(g.desc)}</span><div class="nodes">${g.nodes.map((n, ni) => nodeHtml(n, false, ai, ni, gi + 1)).join('')}</div></div>`).join('')}` : ''}

@@ -191,6 +191,7 @@
     };
     items.forEach((it) => TYPES[it.type].pins.forEach((_, i) => parent.set(key(it.id, i), key(it.id, i))));
     wires.forEach((w) => {
+      if (w.broken) return; // оборванный провод / оторванная дорожка не проводит ток
       const ka = key(w.a, w.ai), kb = key(w.b, w.bi);
       if (parent.has(ka) && parent.has(kb)) union(ka, kb);
     });

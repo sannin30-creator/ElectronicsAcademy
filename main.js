@@ -1,5 +1,20 @@
-const { app, BrowserWindow, Menu, session } = require('electron');
+const { app, BrowserWindow, Menu, session, ipcMain } = require('electron');
 const path = require('path');
+const fs = require('fs');
+
+// автосохранение прогресса в файл (переживает обновление и переустановку программы)
+const saveFile = () => path.join(app.getPath('userData'), 'save.json');
+ipcMain.on('ea-save-read', (e) => { try { e.returnValue = fs.readFileSync(saveFile(), 'utf8'); } catch (err) { try { e.returnValue = fs.readFileSync(saveFile() + '.bak', 'utf8'); } catch (err2) { e.returnValue = null; } } });
+ipcMain.on('ea-save-where', (e) => { e.returnValue = saveFile(); });
+ipcMain.on('ea-save-write', (e, s) => {
+  try {
+    if (typeof s !== 'string' || s.length > 8e6) return;
+    JSON.parse(s);
+    const f = saveFile(), t = f + '.tmp';
+    if (fs.existsSync(f)) fs.copyFileSync(f, f + '.bak');
+    fs.writeFileSync(t, s); fs.renameSync(t, f);
+  } catch (err) { /* не критично */ }
+});
 
 let win = null;
 
@@ -11,7 +26,7 @@ function createWindow() {
     title: 'Электроника Academy',
     icon: path.join(__dirname, 'build', 'icon.png'),
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.js') }
   });
   win.once('ready-to-show', () => win.show());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

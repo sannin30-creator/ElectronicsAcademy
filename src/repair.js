@@ -131,7 +131,8 @@
   }
   function todo() {
     const L = (window.LibExtra && window.LibExtra.LEARN[job.order.dev]) || [], X = window.LibExtra;
-    return todo0() + (L.length ? '<div class="rp-learn"><b>📖 Что почитать об этом приборе:</b>' + L.map((ty) => '<button class="btn inline" data-act="learn" data-ty="' + ty + '">' + esc(X.byType(ty).name) + '</button>').join('') + '</div>' : '');
+    const H = window.LibHacks, hk = H ? '<div class="rp-learn"><b>🧰 Лайфхаки электрика:</b>' + H.ITEMS.map((it) => '<button class="btn inline" data-act="learn" data-ty="' + it.type + '">' + esc(it.name) + '</button>').join('') + '</div>' : '';
+    return todo0() + hk + (L.length ? '<div class="rp-learn"><b>📖 Что почитать об этом приборе:</b>' + L.map((ty) => '<button class="btn inline" data-act="learn" data-ty="' + ty + '">' + esc(X.byType(ty).name) + '</button>').join('') + '</div>' : '');
   }
   function todo0() {
     const fixed = job.faults.every((f) => f.fixed);
@@ -246,12 +247,12 @@
   }
   function partPopup(idx) {
     const f = R.activeFault(job, idx), cur = { ...R.nominal(dev, idx), ...(job.props[idx] || {}) };
-    const clues = { cold: 'Вокруг выводов тусклая пайка с кольцевой трещиной — контакт ненадёжный.', burnt: 'Корпус почернел, пахнет гарью.', cracked: 'На корпусе трещина.', oxid: 'Выводы покрыты зелёным налётом.', bulged: 'Корпус вздулся.', none: 'Внешне деталь выглядит нормально.' };
+    const clues = { cold: 'Вокруг выводов тусклая пайка с кольцевой трещиной — контакт ненадёжный.', burnt: 'Корпус почернел, пахнет гарью.', cracked: 'На корпусе трещина.', oxid: 'Выводы покрыты зелёным налётом.', torn: 'Медная дорожка у вывода оторвана и висит. Склеить её нельзя: нужна перемычка из провода.', wire: 'Провод у пайки перетёрт: жила лопнула внутри изоляции. Надо перепаять.', bulged: 'Корпус вздулся.', none: 'Внешне деталь выглядит нормально.' };
     const info = idx === dev.power ? 'Кнопка питания' : R.REFP[dtype(idx)] ? window.Solver.TYPES[dtype(idx)].name : '';
     const val = cur.value !== undefined ? ' · номинал ' + cur.value : '';
     let h = `<div class="rp-pop"><div class="rp-pophead"><b>${refOf(idx)}</b> · ${esc(window.Solver.TYPES[dtype(idx)].name)}${val}<button class="btn inline" data-act="popx">✕</button></div>`;
     h += `<div class="rp-svg">${EA.partSvg(dtype(idx), cur, 'real', R.compOf(dev, job, idx, res))}</div>`;
-    h += `<p>${f ? esc(clues[f.clue] || clues.none) : esc(clues.none)}</p><button class="btn inline" data-act="resold" data-i="${idx}">🔥 Перепаять выводы (бесплатно)</button><button class="btn inline" data-act="info" data-i="${idx}">📖 Что это за деталь?</button><p class="rp-small">Ящик с запчастями — выбери деталь и впаяй её:</p><div class="rp-opts rp-drawer">`;
+    h += `<p>${f ? esc(clues[f.clue] || clues.none) : esc(clues.none)}</p><button class="btn inline" data-act="resold" data-i="${idx}">🔥 Перепаять выводы (бесплатно)</button><button class="btn inline" data-act="jump" data-i="${idx}">🧵 Поставить перемычку</button><button class="btn inline" data-act="info" data-i="${idx}">📖 Что это за деталь?</button><p class="rp-small">Ящик с запчастями — выбери деталь и впаяй её:</p><div class="rp-opts rp-drawer">`;
     R.options(dev, idx).forEach((o, k) => { const pr = { ...R.nominal(dev, idx), ...o.props }; h += `<button class="rp-pcard" data-act="repl" data-i="${idx}" data-k="${k}"><span class="rp-pimg">${EA.partSvg(dtype(idx), pr, 'real', null)}</span><b>${esc(o.label)}</b><small>${money(o.price)}</small></button>`; });
     return h + '</div></div>';
   }
@@ -402,7 +403,7 @@
     if (a === 'tool') { tool = t.dataset.t; sfx({ meter: 'probe', loupe: 'loupe', iron: 'iron', tweez: 'tweezers' }[tool]); setMsg({ meter: 'Мультиметр в руке: нажимай на выводы.', loupe: 'Лупа: ищи трещины пайки и окисление (оранжевая рамка — деталь с видимым дефектом).', iron: 'Паяльник нагрет. Нажми на деталь, чтобы перепаять выводы.', tweez: 'Пинцет: нажми на деталь, чтобы прочитать маркировку.' }[tool]); return render(); }
     if (a === 'part') {
       const idx = +t.dataset.i;
-      if (tool === 'loupe') { const f = R.activeFault(job, idx); sfx('loupe'); setMsg(refOf(idx) + ' под лупой: ' + (f && f.clue !== 'none' ? ({ cold: 'тусклая пайка с кольцевой трещиной вокруг вывода.', burnt: 'корпус почернел, обуглен.', oxid: 'контакты в зелёном окисле.', cracked: 'на корпусе трещина.', bulged: 'корпус вздулся.' }[f.clue] || 'видимых повреждений нет.') : 'видимых повреждений нет.')); return render(); }
+      if (tool === 'loupe') { const f = R.activeFault(job, idx); sfx('loupe'); setMsg(refOf(idx) + ' под лупой: ' + (f && f.clue !== 'none' ? ({ cold: 'тусклая пайка с кольцевой трещиной вокруг вывода.', burnt: 'корпус почернел, обуглен.', oxid: 'контакты в зелёном окисле.', cracked: 'на корпусе трещина.', torn: 'дорожка оторвана, виден голый край фольги.', wire: 'жила провода перетёрта у пайки.', bulged: 'корпус вздулся.' }[f.clue] || 'видимых повреждений нет.') : 'видимых повреждений нет.')); return render(); }
       if (tool === 'iron') return resoldPart(idx);
       if (tool === 'tweez') { sfx('tweezers'); setMsg(refOf(idx) + ': ' + markOf(idx)); return render(); }
       popup = idx; sfx('tick'); return render();
@@ -412,6 +413,7 @@
     if (a === 'popx') { popup = null; return render(); }
     if (a === 'repl') return replacePart(+t.dataset.i, +t.dataset.k);
     if (a === 'resold') return resoldPart(+t.dataset.i);
+    if (a === 'jump') { const i = +t.dataset.i, r = R.jumper(dev, job, i); sfx('solder'); job.powered = false; simNow(); setMsg(r.fixed ? refOf(i) + ': перемычка припаяна, связь восстановлена.' : 'Здесь дорожка цела, перемычка не нужна.'); popup = null; return render(); }
     if (a === 'submit') return submit();
     if (a === 'hint') {
       const lvl = job.hints; if (lvl > 3) return; job.hintTexts = job.hintTexts || []; job.hintTexts.push(R.hint(dev, job, Math.min(lvl, 3))); job.hints++; sfx('coin'); return render();

@@ -95,7 +95,7 @@
   }
 
   function showMenu() {
-    const items = [['guideBtn', '🧭 Путеводитель'], ['libBtn', '📚 Справочник'], ['repairBtn', '🔧 Мастерская'], ['labBtn', '🧪 Лаборатория'], ['puzzleBtn', '🧩 Собери схему 3D'], ['pathBtn', '🎮 Путь и достижения']];
+    const items = [['guideBtn', '🧭 Путеводитель'], ['libBtn', '📚 Справочник'], ['repairBtn', '🔧 Мастерская'], ['labBtn', '🧪 Лаборатория'], ['puzzleBtn', '🧩 Собери схему 3D'], ['pathBtn', '🎮 Путь и достижения'], ['saveBtn', '💾 Сохранение']];
     openSheet('<h3>Меню</h3><div class="fr-menu">' + items.map(([id, t]) => `<button class="fr-btn ghost" data-open="${id}">${t}</button>`).join('') + '<button class="fr-btn ghost" data-act="sound">🔊 Звук вкл/выкл</button><button class="fr-btn ghost" data-act="classic">🖥 Обычный режим</button></div><button class="fr-btn" data-close>Закрыть</button>');
   }
 

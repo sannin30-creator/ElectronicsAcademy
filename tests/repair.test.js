@@ -22,9 +22,17 @@ for (const o of R.ORDERS) {
   ok(t2.pass, o.id + ' should pass after repair ' + JSON.stringify(t2));
   ok(job.faults.every((f) => f.fixed), o.id + ' fixed');
 }
+for (const o of R.ORDERS.filter((x) => x.faults.some((f) => f.clue === 'torn' || f.clue === 'wire'))) {
+  const dev = R.DEVICES[o.dev], job = R.makeJob(o); ok(!R.runTests(dev, job).pass, o.id + ' broken link fails');
+  o.faults.forEach((f) => {
+    if (f.clue === 'torn') { ok(!R.resolder(dev, job, f.i).fixed, o.id + ': перепайка не чинит дорожку'); ok(R.jumper(dev, job, f.i).fixed, o.id + ' jumper'); }
+    else ok(R.resolder(dev, job, f.i).fixed, o.id + ' resolder wire');
+  });
+  ok(R.runTests(dev, job).pass, o.id + ' passes after link repair');
+}
 for (const o of R.ORDERS.filter((x) => x.faults.every((f) => f.clue === 'cold'))) {
   const dev = R.DEVICES[o.dev], job = R.makeJob(o); ok(!R.runTests(dev, job).pass, o.id + ' cold fails');
-  o.faults.forEach((f) => ok(R.resolder(dev, job, f.i).fixed, o.id + ' resolder fixes')); ok(R.runTests(dev, job).pass, o.id + ' passes after resolder');
+  o.faults.forEach((f) => ok((f.clue === 'torn' ? R.jumper : R.resolder)(dev, job, f.i).fixed, o.id + ' resolder fixes')); ok(R.runTests(dev, job).pass, o.id + ' passes after resolder');
 }
 // женские версии реплик заказчиц
 {

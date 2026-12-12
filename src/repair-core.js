@@ -317,6 +317,11 @@
     { id: 'mon_three', dev: 'monitor', title: 'Монитор после грозы', say: 'Не включается: ни картинки, ни индикаторов.', pay: 680, faults: [F(4, 'open', 'burnt', 'резистор подсветки перегорел'), F(8, 'open', 'cold', 'холодная пайка индикатора питания'), F(12, 'open', 'none', 'светодиод сигнала сгорел')] },
     { id: 'head_l', dev: 'headphones', title: 'Левый наушник молчит', say: 'Правый играет, а левый совсем молчит. Шнур не мял.', pay: 90, faults: [F(3, 'open', 'none', 'левый динамик вышел из строя (оборвана катушка)')] },
     { id: 'head_r', dev: 'headphones', title: 'Правый наушник не играет', say: 'В правом ни звука, хотя левый работает. Пахнет горелым.', pay: 100, faults: [F(4, 'open', 'burnt', 'резистор правого канала перегорел')] },
+    { id: 'head_wire', dev: 'headphones', title: 'Наушник замолкает у штекера', say: 'Звук пропадает, если шнур согнуть возле штекера. Жила внутри, похоже, перетёрлась.', pay: 120, faults: [F(5, 'open', 'wire', 'обрыв провода у пайки динамика')] },
+    { id: 'flash_torn', dev: 'flash', title: 'Фонарик после падения', say: 'Фонарик упал с велосипеда, и теперь не светит. Сам корпус цел, внутри что-то отвалилось.', pay: 140, faults: [F(2, 'open', 'torn', 'оторвалась медная дорожка у резистора')] },
+    { id: 'tester_wire', dev: 'tester', title: 'Щуп прозвонки не пищит', say: 'Щуп на проводе то работает, то нет. Если подёргать провод, иногда пищит.', pay: 120, faults: [F(3, 'open', 'wire', 'обрыв провода щупа у зуммера')] },
+    { id: 'radio_torn', dev: 'radio', title: 'Приёмник отсырел и замолчал', say: 'Лежал в сыром подвале. Теперь тишина. Плата вся в зелёном налёте, а в одном месте дорожки как будто нет.', pay: 310, faults: [F(4, 'open', 'torn', 'дорожка съедена коррозией')] },
+    { id: 'sp_wire', dev: 'speaker', title: 'Колонка играет только с одной стороны', say: 'Если пошевелить провод внутри, звук появляется. Видимо, где-то провод держится на честном слове.', pay: 340, faults: [F(10, 'open', 'wire', 'обрыв провода к динамику высоких')] },
     { id: 'head_cold', dev: 'headphones', title: 'Звук пропадает при движении', say: 'Если пошевелить шнур, правый наушник то играет, то молчит.', pay: 110, faults: [F(5, 'open', 'cold', 'холодная пайка провода к правому динамику')] },
     { id: 'head_rev', dev: 'headphones', title: 'После ремонта левый молчит', say: 'Мастер поменял левый динамик, и теперь он не звучит. Проверьте, как он впаян.', pay: 110, faults: [F(3, 'reversed', 'none', 'динамик впаян с обратной полярностью')] },
     { id: 'head_two', dev: 'headphones', title: 'Наушники сели в воду', say: 'Упали в воду. Теперь не работает ни один наушник.', pay: 150, faults: [F(1, 'open', 'oxid', 'контакты выключателя окислены'), F(5, 'open', 'none', 'правый динамик вышел из строя')] },
@@ -491,7 +496,13 @@
   // перепайка выводов: чинит только «холодную» пайку
   function resolder(dev, job, idx) {
     const f = activeFault(job, idx);
-    if (f && f.clue === 'cold') { f.fixed = true; job.replaced.push(idx); return { fixed: true }; }
+    if (f && (f.clue === 'cold' || f.clue === 'wire')) { f.fixed = true; job.replaced.push(idx); return { fixed: true }; }
+    return { fixed: false };
+  }
+  // перемычка: чинит оторванную дорожку (дорожку не склеить, рядом пускают провод)
+  function jumper(dev, job, idx) {
+    const f = activeFault(job, idx);
+    if (f && f.clue === 'torn') { f.fixed = true; job.replaced.push(idx); return { fixed: true }; }
     return { fixed: false };
   }
   function hint(dev, job, level) {
@@ -525,5 +536,5 @@
   };
   const clientOf = (o) => CLIENTS[ORDERS.indexOf(o) % CLIENTS.length];
   const sayOf = (o) => (clientOf(o)[2] === 'f' && SAY_F[o.id]) || o.say;
-  return { DEVICES, ORDERS, CLIENTS, clientOf, sayOf, SAY_F, PRICE, REFP, refs, makeJob, nominal, build, simulate, compOf, measure, runTests, options, replace, resolder, hint, orderStars, docVoltages, activeFault, gndPin };
+  return { DEVICES, ORDERS, CLIENTS, clientOf, sayOf, SAY_F, PRICE, REFP, refs, makeJob, nominal, build, jumper, simulate, compOf, measure, runTests, options, replace, resolder, hint, orderStars, docVoltages, activeFault, gndPin };
 });

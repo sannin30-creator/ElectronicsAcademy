@@ -292,7 +292,7 @@
           { id: 'display', title: '🔢 Индикаторы', desc: 'Семисегментный индикатор и светодиодная шкала.', steps: ['K:seg7', 'L:111', 'P:224', 'K:bar', 'L:112', 'P:225'] },
         ] }, 'Q:digital'] },
     { id: 'a8', title: 'Профи: читаем, чиним, проектируем', icon: '🏆', story: 'Последний этап. Теперь ты знаешь детали и узлы, и пора научиться работать как профессионал: читать чужие схемы, находить любые неисправности и проектировать своё.',
-      steps: ['K:b_read', 'K:b_repair', 'D:short', 'D:power_res', 'P:212', 'K:b_design', 'P:232', 'P:233', 'P:234', 'P:235', 'P:236', 'C:mix', 'Q:read', 'Q:repair', 'X:exam'] },
+      steps: ['K:b_read', 'K:b_repair', 'D:short', 'D:power_res', 'P:212', 'P:240', 'P:241', 'P:242', 'P:243', 'P:244', 'K:b_design', 'P:232', 'P:233', 'P:234', 'P:235', 'P:236', 'C:mix', 'Q:read', 'Q:repair', 'X:exam'] },
   ];
 
   return { BASICS, CHECKS, DIAGS, GEN, CALCS, makeCalc, ACTS, Q };

@@ -1,10 +1,10 @@
 /* Справочник: компоненты, чтение схем, маркировка и калькуляторы, проверка знаний, прогресс. */
 (function () {
   'use strict';
-  const D = window.LibData, Q = window.LibQuiz, AN = window.LibAnim, EX = window.LibExtra || { GROUP: '', ITEMS: [] };
+  const D = window.LibData, Q = window.LibQuiz, AN = window.LibAnim, EX = window.LibExtra || { GROUP: '', ITEMS: [] }, HK = window.LibHacks || { GROUP: '', ITEMS: [] };
   // «детали из приборов» живут в том же списке, но в отдельной группе и со своими картинками
-  const GROUPS = D.GROUPS.concat(EX.ITEMS.length ? [EX.GROUP] : []);
-  const ALLC = D.COMPONENTS.concat(EX.ITEMS.map((x) => Object.assign({}, x, { group: D.GROUPS.length, lessons: [], ex: null, anim: x.type, extra: true })));
+  const GROUPS = D.GROUPS.concat(EX.ITEMS.length ? [EX.GROUP] : [], HK.ITEMS.length ? [HK.GROUP] : []);
+  const ALLC = D.COMPONENTS.concat(EX.ITEMS.map((x) => Object.assign({}, x, { group: D.GROUPS.length, lessons: [], ex: null, anim: x.type, extra: true }))).concat(HK.ITEMS.map((x) => Object.assign({}, x, { group: D.GROUPS.length + (EX.ITEMS.length ? 1 : 0), lessons: [], ex: null, anim: x.type, extra: true })));
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fnum = (v, d = 3) => { if (!isFinite(v)) return '—'; const a = Math.abs(v); const p = a >= 100 ? 1 : a >= 10 ? 2 : d; return String(+v.toPrecision(p + (a >= 100 ? 2 : 0))).replace('.', ','); };
@@ -76,14 +76,14 @@
     const lessonsHtml = comp.lessons.length ? `<div class="chips">Уроки: ${comp.lessons.map((id) => `<button class="chip" data-l="${id}">№${id}</button>`).join('')}</div>` : '';
     const pins = comp.extra ? comp.pins : window.Solver.TYPES[comp.type].pins;
     $('libMain').innerHTML = `<h3>${esc(NAMES[comp.type])}</h3>${partCard(comp)}
-      <div class="sec"><b>Что это.</b> ${esc(comp.what)}</div><div class="sec"><b>Зачем нужно.</b> ${esc(comp.why)}</div>
-      <div class="sec"><b>Как работает.</b> ${esc(comp.how)}</div>
-      <h4>Попробуй сам</h4><div id="libAnim"></div>
-      <div class="sec"><b>Какие бывают.</b><ul>${comp.kinds.map((k) => `<li>${esc(k)}</li>`).join('')}</ul></div>
-      <div class="sec"><b>Как читать маркировку и выбирать.</b> ${esc(comp.read)}</div>
-      <div class="sec"><b>Выводы.</b> ${pins.map((p) => `<span class="pin">${esc(p)}</span>`).join(' ')}</div>
+      <div class="sec"><b>${comp.hack ? 'В чём суть.' : 'Что это.'}</b> ${esc(comp.what)}</div><div class="sec"><b>${comp.hack ? 'Почему это важно.' : 'Зачем нужно.'}</b> ${esc(comp.why)}</div>
+      <div class="sec"><b>${comp.hack ? 'Как делать.' : 'Как работает.'}</b> ${esc(comp.how)}</div>
+      ${comp.hack ? '' : '<h4>Попробуй сам</h4><div id="libAnim"></div>'}
+      <div class="sec"><b>${comp.hack ? 'Что понадобится.' : 'Какие бывают.'}</b><ul>${comp.kinds.map((k) => `<li>${esc(k)}</li>`).join('')}</ul></div>
+      <div class="sec"><b>${comp.hack ? 'Как проверить.' : 'Как читать маркировку и выбирать.'}</b> ${esc(comp.read)}</div>
+      ${comp.hack ? '' : `<div class="sec"><b>Выводы.</b> ${pins.map((p) => `<span class="pin">${esc(p)}</span>`).join(' ')}</div>`}
       <div class="sec bad"><b>Частые ошибки.</b><ul>${comp.mistakes.map((k) => `<li>${esc(k)}</li>`).join('')}</ul></div>
-      ${comp.extra ? `<div class="sec"><b>Где встречается.</b> ${comp.apps.map(esc).join(', ')}. Отдельной детали в симуляторе нет: эти компоненты ты увидишь в приборах режима «Мастерская».</div>` : ''}<div class="sec rule"><b>Запомни.</b> ${esc(comp.rule)}</div>
+      ${comp.extra && !comp.hack ? `<div class="sec"><b>Где встречается.</b> ${comp.apps.map(esc).join(', ')}. Отдельной детали в симуляторе нет: эти компоненты ты увидишь в приборах режима «Мастерская».</div>` : ''}<div class="sec rule"><b>Запомни.</b> ${esc(comp.rule)}</div>
       <div class="actions">${comp.ex ? '<button class="btn primary inline" id="libShow">▶ Показать в симуляторе</button>' : comp.extra ? '<button class="btn primary inline" id="libWork">🔧 Открыть Мастерскую</button>' : '<span class="muted">Отдельной готовой схемы нет: найди деталь на палитре слева и собери свою.</span>'}${lessonsHtml}</div>`;
     startAnim($('libAnim'), comp);
     if (comp.extra && $('libWork')) $('libWork').onclick = () => { close(); const b = document.getElementById('repairBtn'); if (b) b.click(); };
@@ -239,6 +239,7 @@
   // ---------- старт ----------
   D.COMPONENTS.forEach((c) => { NAMES[c.type] = window.Solver.TYPES[c.type].name; });
   EX.ITEMS.forEach((c) => { NAMES[c.type] = c.name; });
+  HK.ITEMS.forEach((c) => { NAMES[c.type] = c.name; });
   const btn = $('libBtn'); if (btn) btn.onclick = () => open('comp');
   function openQuiz(id) {
     open('quiz');

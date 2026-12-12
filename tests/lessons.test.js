@@ -5,12 +5,13 @@ const Les = require('../src/lessons.js');
 const Sim = require('../src/sim.js');
 
 const W = (a, ai, b, bi) => ({ a, ai, b, bi });
+const WK = (a, ai, b, bi) => ({ a, ai, b, bi, kind: 'wire' });
 const mk = (starter, over = {}) => starter.map(([type, props], k) => ({ id: k + 1, type, ...S.TYPES[type].defaults, ...props, ...(over[k + 1] || {}) }));
 const doneTasks = (lesson, items, wires, window, phases) => {
   if (lesson.timebase) {
     const sim = new Sim(S);
     sim.setWindow(window || lesson.timebase);
-    const ev = () => lesson.tasks.map((t) => !!t.ok(Les.makeCtx(items, sim.rep, sim)));
+    const ev = () => lesson.tasks.map((t) => { const cx = Les.makeCtx(items, sim.rep, sim); cx.wires = wires; return !!t.ok(cx); });
     if (wires.length) sim.advance(items, wires, Math.max(lesson.timebase, sim.window) * 1.6, 1e9);
     else sim.peek(items, wires);
     let res = ev();
@@ -22,7 +23,7 @@ const doneTasks = (lesson, items, wires, window, phases) => {
     return res;
   }
   const rep = S.analyze(items, wires);
-  const x = Les.makeCtx(items, rep);
+  const x = Les.makeCtx(items, rep); x.wires = wires;
   return lesson.tasks.map((t) => !!t.ok(x));
 };
 const L = (id) => Les.LESSONS.find((l) => l.id === id);
@@ -147,6 +148,11 @@ const named = {
   zen: [W(1, 0, 2, 0), W(2, 1, 3, 1), W(3, 0, 1, 1), W(4, 0, 3, 0), W(4, 1, 3, 1)],
   nand: [W(1, 0, 2, 0), W(2, 1, 5, 1), W(5, 2, 6, 1), W(6, 2, 1, 1), W(1, 0, 7, 0), W(7, 1, 3, 0), W(3, 1, 5, 0), W(1, 0, 8, 0), W(8, 1, 4, 0), W(4, 1, 6, 0), W(9, 0, 5, 1), W(9, 1, 1, 1)],
 };
+SOL[240] = [[{}, [WK(1, 0, 2, 0), WK(2, 1, 3, 0), WK(3, 1, 1, 1)]]];
+SOL[241] = [[{}, [W(1, 0, 2, 0), WK(2, 1, 3, 0), W(3, 1, 1, 1)]]];
+SOL[242] = [[{}, [W(1, 0, 2, 0), WK(2, 1, 3, 0), WK(3, 1, 1, 1)]]];
+SOL[243] = [[{}, [W(1, 0, 2, 0), W(2, 1, 3, 0), W(3, 1, 1, 1), W(1, 0, 4, 0), WK(4, 1, 5, 0), W(5, 1, 1, 1)]]];
+SOL[244] = [[{}, [WK(1, 0, 2, 0), WK(2, 1, 3, 0), W(3, 1, 1, 1), W(4, 0, 3, 0), W(4, 1, 3, 1)]]];
 SOL[301] = [[{}, [W(1, 0, 2, 0), W(2, 1, 3, 0), W(3, 1, 1, 1)]]];
 SOL[302] = [[{}, [W(1, 0, 2, 0), W(2, 1, 1, 1), W(3, 0, 2, 0), W(3, 1, 2, 1)]]];
 SOL[303] = [[{}, [W(1, 0, 2, 0), W(2, 1, 3, 0), W(3, 1, 1, 1)]]];
@@ -158,7 +164,7 @@ let n = 0;
 for (const lesson of Les.LESSONS) {
   const base = mk(lesson.starter);
   if (lesson.wires) { // головоломка: исходная схема не должна быть решением
-    const w0 = lesson.wires.map(([a, ai, b, bi]) => W(a, ai, b, bi));
+    const w0 = lesson.wires.map(([a, ai, b, bi, o]) => Object.assign(W(a, ai, b, bi), o || {}));
     assert.ok(!doneTasks(lesson, base, w0).every(Boolean), `головоломка ${lesson.id}: исходная схема уже решена`);
   } else assert.ok(!doneTasks(lesson, base, []).some(Boolean), `урок ${lesson.id}: пустая заготовка не должна проходить задания`);
   const seen = lesson.tasks.map(() => false);

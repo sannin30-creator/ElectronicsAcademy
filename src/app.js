@@ -11,7 +11,7 @@ const svg = document.getElementById('work');
 const $ = (id) => document.getElementById(id);
 
 let state = { items: [], wires: [], nextId: 1 };
-let ui = { mode: 'schematic', deleteMode: false, sel: null, drag: null, wiring: null, pending: null, mouse: null };
+let ui = { wireKind: 'trace', mode: 'schematic', deleteMode: false, sel: null, drag: null, wiring: null, pending: null, mouse: null };
 let report = null;
 let history = [];
 
@@ -53,7 +53,7 @@ function sanitize(d) {
     items.push(o);
   }
   const ids = new Set(items.map((i) => i.id));
-  const wires = d.wires.filter((w) => w && ids.has(+w.a) && ids.has(+w.b)).map((w) => ({ id: +w.id || 0, a: +w.a, ai: +w.ai | 0, b: +w.b, bi: +w.bi | 0 }))
+  const wires = d.wires.filter((w) => w && ids.has(+w.a) && ids.has(+w.b)).map((w) => ({ id: +w.id || 0, a: +w.a, ai: +w.ai | 0, b: +w.b, bi: +w.bi | 0, kind: w.kind === 'wire' ? 'wire' : 'trace', broken: !!w.broken }))
     .filter((w) => w.ai < pinCount(items.find((i) => i.id === w.a)) && w.bi < pinCount(items.find((i) => i.id === w.b)) && w.ai >= 0 && w.bi >= 0);
   wires.forEach((w, k) => { w.id = k + 1; });
   return { items, wires, nextId: Math.max(0, ...items.map((i) => i.id)) + 1 };
@@ -98,6 +98,7 @@ function wirePts(w) {
   const p = pinPos(a, w.ai), q = pinPos(b, w.bi), ST = 18;
   const VEC = { '-1': [-1, 0], 1: [1, 0], 0: [0, -1], 2: [0, 1] };
   if (ui.mode === 'real') {
+    if (w.kind === 'wire') return wireCurve(p, q, w);
     // дорожка печатной платы: выход от контакта, ломаная с углами по 45° (как у настоящих плат)
     const lane = (((w.id || 0) % 4) - 1.5) * 7, vert = p.dir === 0 || p.dir === 2;
     const ps = { x: p.x + VEC[p.dir][0] * 14, y: p.y + VEC[p.dir][1] * 14 }, qs = { x: q.x + VEC[q.dir][0] * 14, y: q.y + VEC[q.dir][1] * 14 };
@@ -164,6 +165,61 @@ function segDist(p, a, b) {
   const t = l ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)) : 0;
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
+
+// ---------- провода и дорожки в реальном виде ----------
+function wireCurve(p, q, w) {
+  const dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1, sag = Math.min(48, 10 + L * 0.22) * (((w.id || 0) % 2) ? 1 : -1);
+  const c = { x: (p.x + q.x) / 2 - dy / L * sag, y: (p.y + q.y) / 2 + dx / L * sag }, out = [];
+  for (let i = 0; i <= 24; i++) { const t = i / 24, u = 1 - t; out.push({ x: u * u * p.x + 2 * u * t * c.x + t * t * q.x, y: u * u * p.y + 2 * u * t * c.y + t * t * q.y }); }
+  return out;
+}
+function polyLen(pts) { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); return L; }
+// точка и направление на доле f длины ломаной
+function polyAt(pts, f) {
+  const T = polyLen(pts) * f; let acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const l = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    if (acc + l >= T || i === pts.length - 1) { const k = l ? Math.max(0, Math.min(1, (T - acc) / l)) : 0; return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * k, ang: Math.atan2(pts[i].y - pts[i - 1].y, pts[i].x - pts[i - 1].x) * 180 / Math.PI }; }
+    acc += l;
+  }
+  return { x: pts[0].x, y: pts[0].y, ang: 0 };
+}
+function polySlice(pts, f0, f1) {
+  const L = polyLen(pts), a = L * f0, b = L * f1, out = [polyAt(pts, f0)]; let acc = 0;
+  for (let i = 1; i < pts.length; i++) { acc += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); if (acc > a && acc < b) out.push(pts[i]); }
+  out.push(polyAt(pts, f1)); return out;
+}
+const pathOf = (pts) => 'M' + pts.map((pt) => `${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join('L');
+function wireColor(w) {
+  if (w.col) return w.col;
+  const pin = (id, i) => { const it = item(id); return it ? { t: it.type, i } : null; }, e = [pin(w.a, w.ai), pin(w.b, w.bi)].filter(Boolean);
+  if (e.some((x) => x.t === 'battery' && x.i === 0)) return '#d6283a';
+  if (e.some((x) => (x.t === 'battery' && x.i === 1) || x.t === 'ground')) return '#23262d';
+  return ['#e0b020', '#2fa84f', '#2f78e4', '#f0f0f0', '#8a4fd0'][(w.id || 0) % 5];
+}
+// изолированный провод, припаянный к контактным площадкам; при обрыве — две половинки с торчащими жилами
+function wireReal(w, pts, f, live, selW, hot) {
+  const col = hot ? '#ff6a2b' : wireColor(w);
+  const body = (ps) => { const rd = pathOf(ps); return `<path d="${rd}" transform="translate(1.5 3)" stroke="#000" stroke-opacity=".28" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` + (selW ? `<path d="${rd}" stroke="#ffd166" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".9"/>` : '') + `<path d="${rd}" stroke="#101216" stroke-opacity=".8" stroke-width="6.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="${rd}" stroke="${col}" stroke-width="4.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="${rd}" transform="translate(-.8 -1)" stroke="#fff" stroke-opacity=".45" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`; };
+  const blob = (pt) => `<ellipse cx="${pt.x}" cy="${pt.y}" rx="6.4" ry="5.4" fill="#b9bfcb" stroke="#4d5462" stroke-width="1"/><ellipse cx="${pt.x - 1.5}" cy="${pt.y - 1.6}" rx="3" ry="2" fill="#fff" fill-opacity=".75"/>`;
+  let o = '';
+  if (w.broken) {
+    const A = polySlice(pts, 0, 0.43), B = polySlice(pts, 0.57, 1), ea = A[A.length - 1], eb = B[0];
+    const fray = (e, dir) => [-10, 0, 10].map((a) => `<path d="M${e.x.toFixed(1)} ${e.y.toFixed(1)}l${(Math.cos((e.ang + dir * 0 + a) * Math.PI / 180) * 8 * dir).toFixed(1)} ${(Math.sin((e.ang + a) * Math.PI / 180) * 8 * dir).toFixed(1)}" stroke="#e08a3a" stroke-width="1.6" stroke-linecap="round"/>`).join('') + `<circle cx="${e.x.toFixed(1)}" cy="${e.y.toFixed(1)}" r="3.2" fill="${col}" stroke="#101216" stroke-width="1"/>`;
+    o += body(A) + body(B) + fray(ea, 1) + fray(eb, -1);
+  } else {
+    o += body(pts);
+    if (live) { const rd = pathOf(pts); o += `<path d="${rd}" stroke="#fff3b0" stroke-opacity="${Math.min(0.5, 0.18 + Math.abs(f) * 4).toFixed(2)}" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#glw)"/><path class="flow" data-dir="${f > 0 ? 1 : -1}" d="${rd}" stroke="#fffbe6" stroke-width="2.2" fill="none" stroke-dasharray="1 11" stroke-linecap="round"/>`; }
+  }
+  return o + blob(pts[0]) + blob(pts[pts.length - 1]);
+}
+// трещина на медной дорожке
+function traceCrack(pts) {
+  const m = polyAt(pts, 0.5);
+  return `<g transform="translate(${m.x.toFixed(1)} ${m.y.toFixed(1)}) rotate(${m.ang.toFixed(0)})"><rect x="-4.5" y="-8" width="9" height="16" fill="#0d3b1d"/>` +
+    `<path d="M-4.5-8l3 4-3 4 3 4-3 4M4.5-8l-3 4 3 4-3 4 3 4" stroke="#e3a24f" stroke-width="1.6" fill="none" stroke-linejoin="round"/><path d="M-1 -9V9" stroke="#ff9a5a" stroke-width=".8" stroke-dasharray="1.5 2.5" opacity=".0"/></g>`;
+}
+
 function hitWire(p) {
   for (let k = state.wires.length - 1; k >= 0; k--) {
     const pts = wirePts(state.wires[k]);
@@ -201,7 +257,8 @@ function addWire(from, to) {
   if (dup) return;
   pushHistory();
   const id = Math.max(0, ...state.wires.map((w) => w.id)) + 1;
-  state.wires.push({ id, a: from.id, ai: from.pin, b: to.id, bi: to.pin });
+  state.wires.push({ id, a: from.id, ai: from.pin, b: to.id, bi: to.pin, kind: ui.wireKind === 'wire' ? 'wire' : 'trace', broken: false });
+  if (ui.mode === 'real' && window.Sound) Sound.sfx(ui.wireKind === 'wire' ? 'snap' : 'tick');
   recompute();
 }
 function deleteItem(id) {
@@ -288,7 +345,7 @@ function renderLesson() {
 }
 function updateLesson() {
   const l = lesson();
-  const x = Lessons.makeCtx(state.items, report, isDynamic() ? sim : null);
+  const x = Lessons.makeCtx(state.items, report, isDynamic() ? sim : null); x.wires = state.wires;
   const st = prog.tasks[l.id] || (prog.tasks[l.id] = []);
   let changed = false, newTask = -1;
   l.tasks.forEach((t, k) => {
@@ -325,7 +382,7 @@ function loadStarter() {
   state = { items: [], wires: [], nextId: 1 };
   const cols = [160, 360, 560, 760], rows = [140, 270, 400];
   l.starter.forEach(([type, props, px, py], k) => makeItem(type, px !== undefined ? px : cols[k % 4], py !== undefined ? py : rows[Math.floor(k / 4)], props));
-  (l.wires || []).forEach(([a, ai, b, bi], k) => { const A = state.items[a - 1], B = state.items[b - 1]; if (A && B) state.wires.push({ id: k + 1, a: A.id, ai, b: B.id, bi }); });
+  (l.wires || []).forEach(([a, ai, b, bi, o], k) => { const A = state.items[a - 1], B = state.items[b - 1]; if (A && B) state.wires.push({ id: k + 1, a: A.id, ai, b: B.id, bi, kind: (o && o.kind) || 'trace', broken: !!(o && o.broken) }); });
   prog.tasks[l.id] = [];
   if (l.timebase) { sim.setWindow(l.timebase); $('timebase').value = String(l.timebase); }
   running = true; $('simToggle').textContent = '⏸ Пауза';
@@ -372,13 +429,36 @@ function updateMeter() {
 }
 
 // ---------- панель свойств ----------
+
+function flash(msg) {
+  let f = document.getElementById('eaFlash');
+  if (!f) { f = document.createElement('div'); f.id = 'eaFlash'; f.className = 'ea-flash'; document.body.appendChild(f); }
+  f.textContent = msg; f.classList.add('show'); clearTimeout(flash.t); flash.t = setTimeout(() => f.classList.remove('show'), 2400);
+}
+// панель выбранной связи: тип, состояние, ремонт
+function wirePanel(box, w) {
+  const isW = w.kind === 'wire', A = item(w.a), B = item(w.b), nm = (it, i) => it ? `${it.ref}.${TYPES[it.type].pins[i]}` : '?';
+  const h = document.createElement('div'); h.style.cssText = 'color:#edf4ff;font-weight:600'; h.textContent = `${isW ? '🧵 Провод' : '🟫 Медная дорожка'}: ${nm(A, w.ai)} → ${nm(B, w.bi)}`; box.appendChild(h);
+  const st = document.createElement('div'); st.className = 'wp-state' + (w.broken ? ' bad' : ''); st.textContent = w.broken ? (isW ? '⚠ Провод оборван: ток не идёт.' : '⚠ Дорожка оторвана (трещина): ток не идёт.') : '✔ Связь целая.'; box.appendChild(st);
+  const hint = document.createElement('small'); hint.className = 'muted';
+  hint.textContent = w.broken ? (isW ? 'Совет: зачисти жилы, облуди и перепаяй провод.' : 'Совет: дорожку не склеить — закрой разрыв перемычкой из провода (так чинят платы).') : 'Дорожки — это медь на плате, провода припаивают там, где дорожки не проходят (между платами, к деталям на корпусе).'; box.appendChild(hint);
+  const row = document.createElement('div'); row.className = 'wp-row'; box.appendChild(row);
+  const btn = (t, fn) => { const b = document.createElement('button'); b.className = 'btn inline'; b.textContent = t; b.onclick = fn; row.appendChild(b); };
+  const act = (fn, snd, msg) => { pushHistory(); fn(); recompute(); renderProps(); if (window.Sound) Sound.sfx(snd); if (msg) flash(msg); };
+  if (w.broken) btn(isW ? '🔧 Перепаять провод' : '🔧 Поставить перемычку', () => act(() => { w.broken = false; if (!isW) w.kind = 'wire'; }, 'ok', isW ? 'Провод перепаян.' : 'Перемычка припаяна поверх разрыва.'));
+  else btn('💥 Сломать (для тренировки)', () => act(() => { w.broken = true; }, 'bad', isW ? 'Провод оборван.' : 'Дорожка оторвана.'));
+  btn(isW ? '🟫 Сделать дорожкой' : '🧵 Заменить проводом', () => act(() => { w.kind = isW ? 'trace' : 'wire'; }, 'tick'));
+  btn('🗑 Удалить', () => { deleteWire(w.id); });
+}
+
 function renderProps() {
   const box = $('props');
   box.innerHTML = '';
   box.className = 'help props';
   const it = ui.sel && ui.sel.kind === 'item' ? item(ui.sel.id) : null;
   if (!it) {
-    box.textContent = ui.sel && ui.sel.kind === 'wire' ? 'Выбран провод. Нажми Del, чтобы удалить.' : 'Ничего не выбрано.';
+    const sw = ui.sel && ui.sel.kind === 'wire' ? state.wires.find((x) => x.id === ui.sel.id) : null;
+    if (sw) wirePanel(box, sw); else box.textContent = 'Ничего не выбрано.';
     updateMeter();
     return;
   }
@@ -666,14 +746,18 @@ function draw() {
     if (paper) {
       o += `<path d="${d}" stroke="${selW ? '#d33' : '#141414'}" stroke-width="${selW ? 3 : 2}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
     } else if (real) {
-      const rd = 'M' + pts.map((pt) => `${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join('L'), hot = isShort && live;
-      const cu = hot ? ['#ff6a2b', '#ffb36b'] : ['#b8742a', '#e3a24f'];
-      o += `<path d="${rd}" stroke="#06220f" stroke-opacity=".55" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` + // маска/тень
-        (selW ? `<path d="${rd}" stroke="#ffd166" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".9"/>` : '') +
-        `<path d="${rd}" stroke="${cu[0]}" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
-        `<path d="${rd}" stroke="${cu[1]}" stroke-width="5.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
-        `<path d="${rd}" transform="translate(-.9 -1)" stroke="#fff6dc" stroke-opacity=".55" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
-      if (live) o += `<path d="${rd}" stroke="#fff3b0" stroke-opacity="${Math.min(0.55, 0.2 + Math.abs(f) * 4).toFixed(2)}" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#glw)"/><path class="flow" data-dir="${f > 0 ? 1 : -1}" d="${rd}" stroke="#fffbe6" stroke-width="2.6" fill="none" stroke-dasharray="1 12" stroke-linecap="round"/>`;
+      const hot = isShort && live;
+      if (w.kind === 'wire') o += wireReal(w, pts, f, live, selW, hot);
+      else {
+        const rd = pathOf(pts), cu = hot ? ['#ff6a2b', '#ffb36b'] : ['#b8742a', '#e3a24f'];
+        o += `<path d="${rd}" stroke="#06220f" stroke-opacity=".55" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
+          (selW ? `<path d="${rd}" stroke="#ffd166" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".9"/>` : '') +
+          `<path d="${rd}" stroke="${cu[0]}" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
+          `<path d="${rd}" stroke="${cu[1]}" stroke-width="5.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
+          `<path d="${rd}" transform="translate(-.9 -1)" stroke="#fff6dc" stroke-opacity=".55" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+        if (w.broken) o += traceCrack(pts);
+        else if (live) o += `<path d="${rd}" stroke="#fff3b0" stroke-opacity="${Math.min(0.55, 0.2 + Math.abs(f) * 4).toFixed(2)}" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#glw)"/><path class="flow" data-dir="${f > 0 ? 1 : -1}" d="${rd}" stroke="#fffbe6" stroke-width="2.6" fill="none" stroke-dasharray="1 12" stroke-linecap="round"/>`;
+      }
     } else {
       o += `<path d="${d}" stroke="#040a12" stroke-opacity=".75" stroke-width="8.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
       if (live) o += `<path d="${d}" stroke="#35f0a8" stroke-opacity="${Math.min(0.5, 0.18 + Math.abs(f) * 4).toFixed(2)}" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#glw)"/>`;
@@ -1036,11 +1120,16 @@ $('topView').onclick = () => setTilt(false);
   st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
   st.addEventListener('wheel', (e) => { if (!tilt.on) return; e.preventDefault(); tilt.k = Math.max(0.5, Math.min(2.2, tilt.k * (e.deltaY < 0 ? 1.1 : 0.9))); applyTilt(); }, { passive: false });
 })();
+function syncWireKind() {
+  if ($('wkTrace')) { $('wkTrace').classList.toggle('on', ui.wireKind !== 'wire'); $('wkWire').classList.toggle('on', ui.wireKind === 'wire'); }
+}
+if ($('wkTrace')) { $('wkTrace').onclick = () => { ui.wireKind = 'trace'; syncWireKind(); }; $('wkWire').onclick = () => { ui.wireKind = 'wire'; syncWireKind(); }; }
 function setMode(m) {
   ui.mode = m;
   $('breadboard').classList.toggle('active', m === 'real'); $('schematic').classList.toggle('active', m !== 'real' && m !== 'paper'); $('paperBtn').classList.toggle('active', m === 'paper');
   try { localStorage.setItem('ea_view', m); } catch (err) { /* не критично */ }
   if (m !== 'real') tilt.on = false;
+  if ($('wireKind')) $('wireKind').hidden = m !== 'real';
   applyTilt();
   draw();
 }
@@ -1088,7 +1177,7 @@ function loadExample(name) {
   pushHistory();
   state = { items: [], wires: [], nextId: 1 };
   const ws = EX[name]();
-  ws.forEach(([a, ai, b, bi], k) => state.wires.push({ id: k + 1, a: a.id, ai, b: b.id, bi }));
+  ws.forEach(([a, ai, b, bi], k) => state.wires.push({ id: k + 1, a: a.id, ai, b: b.id, bi, kind: 'trace', broken: false }));
   ui.sel = null; ui.pending = null; recompute(); renderProps();
 }
 (function () {
@@ -1207,7 +1296,7 @@ window.EA = {
     const l = lesson(), st = prog.tasks[l.id] || [];
     return { items: state.items, wires: state.wires, sel: ui.sel && ui.sel.kind === 'item' ? item(ui.sel.id) : null, mode: ui.mode, report, lessonId: l.id, tasksDone: st.filter(Boolean).length, meter: $('meter').value, timebase: sim.window, running };
   },
-  loadExample, gotoLesson, setMode,
+  loadExample, gotoLesson, setMode, setWireKind: (k) => { ui.wireKind = k === 'wire' ? 'wire' : 'trace'; syncWireKind(); }, wireKind: () => ui.wireKind,
   // лаборатория: добавление деталей с номиналом, провода, очистка, перерисовка
   addItems(type, props, n) {
     pushHistory(); const ids = [];
