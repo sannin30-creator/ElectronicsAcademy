@@ -9,7 +9,7 @@
     pal.querySelectorAll('button[data-type]').forEach((b) => {
       if (b.querySelector('.pthumb')) return;
       const type = b.dataset.type; let svg = '';
-      try { svg = window.EA.partSvg(type, {}, 'real', null); } catch (e) { svg = ''; }
+      for (const view of ['real', 'schematic']) { if (svg) break; try { svg = window.EA.partSvg(type, {}, view, null) || ''; } catch (e) { svg = ''; } }
       if (!svg) return;
       // убираем ведущий эмодзи/значок, оставляем подпись
       const label = b.textContent.replace(/^[^\p{L}\p{N}]+/u, '').trim();
@@ -17,5 +17,8 @@
       b.classList.add('ptile');
     });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(thumbs, 0)); else setTimeout(thumbs, 0);
+  window.UIPolish = { thumbs };
+  const run = () => thumbs();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(run, 0)); else setTimeout(run, 0);
+  window.addEventListener('load', () => { setTimeout(run, 50); setTimeout(run, 900); }); // на медленном телефоне детали могут дорисоваться позже
 })();

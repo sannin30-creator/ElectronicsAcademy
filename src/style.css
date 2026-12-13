@@ -261,7 +261,7 @@ figcaption{font-size:12px;color:var(--muted)}.pics figure:last-child figcaption{
 .lab-meter small,.lab-note{color:#a6a09c;display:block;line-height:1.35}
 body.lab-open .stage{margin-right:0}
 
-/* ===== Визуальная полировка v0.12 ===== */
+/* ===== Визуальная полировка ===== */
 :root{--glow:0 0 18px rgba(251,179,86,.35);--card:linear-gradient(160deg,#38302a 0%,#2a2420 100%)}
 body{background:radial-gradient(1200px 600px at 15% -10%,#42372f 0%,transparent 60%),radial-gradient(900px 500px at 95% 0%,#352b25 0%,transparent 55%),#14100e;background-attachment:fixed;min-height:100vh}
 header{background:linear-gradient(180deg,#2a231f,#1c1815);border-bottom:1px solid #4b413b;box-shadow:0 6px 24px rgba(0,0,0,.45);position:relative;z-index:5}
@@ -392,7 +392,7 @@ select,input[type=number]{background:#1c1815;border-color:#564c45}
 .gd-foot .btn{width:auto;flex:none}.ga-btns select{width:auto;max-width:44%}
 .ga-tt{border-collapse:collapse;margin:8px 0}.ga-tt th,.ga-tt td{border:1px solid #645951;padding:4px 14px;text-align:center}.ga-tt tr.on td{background:#594a40;color:#ffffff}
 
-/* ===== Мастерская: комната, коврик, детали (v0.12 «как в играх про ремонт») ===== */
+/* ===== Мастерская: комната, коврик, детали («как в играх про ремонт») ===== */
 .rp-room{border-radius:14px;overflow:hidden;margin-bottom:10px;box-shadow:0 8px 24px rgba(0,0,0,.5);border:1px solid #3a2a22;height:190px}
 .rp-roomsvg{width:100%;height:100%;display:block}
 .rp-order{background:linear-gradient(#f3ecd8,#e6dcc0)!important;color:#3a3226!important;border:1px solid #b9ad88!important;box-shadow:0 3px 8px rgba(0,0,0,.35);font-family:'Comic Sans MS','Segoe Print',cursive}
@@ -626,3 +626,18 @@ summary{color:var(--amber)}
 header{height:auto;min-height:62px;flex-wrap:wrap;row-gap:6px;padding-top:6px;padding-bottom:6px}
 .brand{white-space:nowrap}.sub{max-width:170px}
 header .btn,header button{white-space:nowrap}
+/* v3.3: Мастерская — плата как карта: панорама и масштаб */
+.rp-boardwrap.rpz{position:relative;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;height:clamp(260px,56vh,620px);padding:0;border-radius:14px;
+ background:radial-gradient(circle at 50% 40%,#12482a,#082616);box-shadow:inset 0 0 30px rgba(0,0,0,.6),0 10px 30px rgba(0,0,0,.5)}
+.rp-boardwrap.rpz.panning{cursor:grabbing}
+.rp-boardwrap.rpz::after{display:none!important}
+.rp-boardwrap.rpz .rp-bin{position:absolute;left:0;top:0;width:100%;min-width:0!important;transform-origin:0 0;will-change:transform}
+.rp-boardwrap.rpz .rp-board{width:100%;min-width:0!important;height:auto;display:block}
+.rp-mat.board{overflow:visible;touch-action:auto}
+.rpz-ctl{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:5;align-items:center}
+.rpz-ctl button{width:44px;height:44px;border-radius:12px;border:1px solid #6a5444;background:linear-gradient(#4b3d33,#2c241f);color:#ffe9cc;font-size:22px;line-height:1;box-shadow:0 3px 8px rgba(0,0,0,.5)}
+.rpz-ctl button:active{transform:translateY(1px);background:#c8783a}
+.rpz-pct{font:700 11px monospace;color:#ffe9cc;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:8px}
+.rpz-hint{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:rgba(20,15,12,.82);color:#ffe9cc;font-size:12px;padding:5px 12px;border-radius:14px;pointer-events:none;transition:opacity .6s;white-space:nowrap}
+.rpz-hint.off{opacity:0}
+.rp-pt{touch-action:none}

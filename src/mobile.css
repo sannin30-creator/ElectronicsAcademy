@@ -54,7 +54,7 @@ body.mob footer{display:none}
 /* листы */
 .m-sheet{position:fixed;z-index:49;left:0;right:0;bottom:calc(var(--nav) + var(--sab));max-height:calc(100dvh - var(--bar) - var(--sat) - var(--nav) - var(--sab) - 8px);height:62dvh;display:flex;flex-direction:column;background:linear-gradient(180deg,#322b26,#231d19);border-top:2px solid #c8783a;border-radius:20px 20px 0 0;box-shadow:0 -12px 34px rgba(0,0,0,.6);animation:mUp .2s ease-out;transition:transform .15s}
 @keyframes mUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
-.m-sheet.m-parts{height:56dvh}.m-sheet.m-menu{height:72dvh}
+.m-sheet.m-parts{height:80dvh}.m-sheet.m-menu{height:72dvh}
 .m-shead{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:16px 14px 8px;position:relative;touch-action:none}
 .m-grab{position:absolute;left:50%;top:6px;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:#7a6a5c}
 .m-shead b{flex:1;font-size:17px;color:#fff3e0}
@@ -108,3 +108,49 @@ body:not(.mob) .m-task{display:none}
 body.mob #lib .li{width:auto;white-space:nowrap}
 body.mob .m-sbody #meterGfx{display:flex;justify-content:center}
 body.mob .m-sbody #meterGfx svg{width:auto;max-width:64%;max-height:300px;aspect-ratio:auto}
+/* окно обновления */
+.upd-ov{position:fixed;inset:0;z-index:9000;background:rgba(10,7,5,.72);display:flex;align-items:center;justify-content:center;padding:18px}
+.upd-box{max-width:420px;width:100%;background:linear-gradient(180deg,#3a2f26,#241d18);border:2px solid #c8783a;border-radius:18px;padding:18px;box-shadow:0 18px 50px rgba(0,0,0,.65);color:#fff3e0}
+.upd-box h3{margin:0 0 8px;font-size:18px}.upd-box p{margin:6px 0;font-size:14px;line-height:1.4}.upd-n{color:#cdbfae;font-size:12.5px}
+.upd-b{display:flex;flex-direction:column;gap:8px;margin-top:12px}.upd-b .btn{min-height:48px;text-align:center;display:flex;align-items:center;justify-content:center;text-decoration:none}
+
+.ic{display:block;flex:0 0 auto}
+.m-nav button .ic{margin:0 auto 1px}.m-nav button.ok .ic{color:#6ee7a8}
+.m-left button .ic,.m-right button .ic{margin:auto}
+.m-selbar button{display:flex;align-items:center;justify-content:center;gap:6px}
+.m-tile span{display:flex;align-items:center;justify-content:center;width:30px;color:#ffb454}
+.m-tk{display:flex;color:#ffb454}.m-ico .ic,.m-view .ic{color:#ffd9a0}
+.m-view{flex-direction:row}
+
+/* конструктор детали */
+.b-card{display:grid;grid-template-columns:42% 1fr;grid-template-areas:"prev side" "add add";gap:10px;padding:10px;margin-bottom:10px;background:linear-gradient(180deg,#3a3029,#2a221d);border:1px solid #6a5444;border-radius:16px}
+.b-prev{grid-area:prev;display:flex;flex-direction:column;gap:6px;min-width:0}
+.b-svg{background:radial-gradient(circle at 50% 40%,#5a4e44,#241d19);border:1px solid #17120f;border-radius:12px;padding:4px;min-height:110px;display:flex;align-items:center;justify-content:center}
+.b-svg svg{width:100%;height:auto;max-height:150px;aspect-ratio:auto}
+.b-ctl{display:flex;flex-direction:column;gap:6px}
+.b-v{display:flex;background:#1d1814;border-radius:10px;padding:3px;gap:3px}.b-v button{flex:1;min-height:34px;border:0;border-radius:8px;background:transparent;color:#cdbfae;font-size:11.5px;padding:0 4px}
+.b-v button.on{background:#c8783a;color:#fff7ea;font-weight:700}
+.b-pow{min-height:36px;border-radius:10px;border:1px solid #5a4c41;background:#2e2722;color:#cdbfae;font-size:12.5px}.b-pow.on{border-color:#4bd49a;color:#8af0c2}
+.b-side{grid-area:side;min-width:0;display:flex;flex-direction:column;gap:4px}
+.b-name{font-size:15px;color:#fff3e0;line-height:1.2}
+.b-info{margin:0;font-size:12px;color:#cdbfae;line-height:1.3;max-height:3.9em;overflow:hidden}
+.b-props{max-height:150px;overflow:auto;padding-right:2px}
+.b-props label{display:block;margin:6px 0 2px;font-size:12px;color:#d9c6ae}
+.b-props input,.b-props select{width:100%;min-height:40px;box-sizing:border-box}
+.b-props input[type=range]{min-height:30px}
+.b-props .btn{width:100%;min-height:40px;margin-top:6px}
+.b-add{grid-area:add;min-height:52px;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px}
+.b-tiles .palette{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:7px}
+.b-tiles .palette button.ptile{min-height:78px;padding:5px 3px 6px;font-size:11px}
+.b-tiles .pthumb{height:44px}
+.b-tiles .palette button.sel{border-color:#ffb454;box-shadow:0 0 0 2px rgba(255,180,84,.45)}
+/* Мастерская на телефоне: на весь экран */
+body.mob #rp{background:#161413;backdrop-filter:none}
+body.mob #rp .rp-box{width:100%;height:100dvh;max-height:100dvh;border:0}
+body.mob .rp-head{padding:6px 8px;gap:6px}
+body.mob .rp-body{padding:6px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+body.mob .rp-mat:not(.board){aspect-ratio:auto;height:calc(100dvh - 190px);min-height:340px;border-width:4px}
+body.mob .rp-boardwrap.rpz{height:clamp(250px,44dvh,440px)}
+body.mob .rp-pt{width:36%}
+body.mob .rp-bench{gap:10px}
+body.mob .rp-keys{display:none}

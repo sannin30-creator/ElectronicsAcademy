@@ -11,7 +11,7 @@
 <body>
 <header>
   <div class="brand">⚡ Электроника <b>Academy</b></div>
-  <div class="sub">Локальная учебная мастерская · версия 0.12</div>
+  <div class="sub">Локальная учебная мастерская · версия <span id="verTxt">3.3</span></div>
   <button class="btn inline guide-btn" id="guideBtn" title="Пошаговый курс от нуля: ток, схемы, приборы, диагностика">🧭 Путеводитель</button>
   <button class="xpchip" id="xpChip" title="Ранг и опыт: открыть карту пути"></button>
   <button class="btn inline" id="pathBtn" title="Карта уровней, достижения">🎮 Путь</button>
@@ -159,6 +159,7 @@
 </main>
 <footer>Учебная модель постоянного тока. Не подключай к программе реальные электрические установки. Все расчёты упрощены.</footer>
 <script src="save.js"></script>
+<script src="version.js"></script>
 <script src="solver.js"></script>
 <script src="sim.js"></script>
 <script src="lessons.js"></script>
@@ -182,6 +183,7 @@
 <script src="repair-art.js"></script>
 <script src="repair-scene.js"></script>
 <script src="repair.js"></script>
+<script src="repair-pan.js"></script>
 <script src="lab.js"></script>
 <script src="guide-data.js"></script>
 <script src="guide-anim.js"></script>
@@ -190,6 +192,8 @@
 <script src="friendly.js"></script>
 <script src="ui-polish.js"></script>
 <script src="mobile.js"></script>
+<script src="updater.js"></script>
 <script src="tour.js"></script>
+<script>try{document.getElementById("verTxt").textContent=window.EA_VERSION||"3.3";}catch(e){}</script>
 </body>
 </html>

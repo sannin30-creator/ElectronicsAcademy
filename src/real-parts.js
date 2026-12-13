@@ -31,7 +31,8 @@
 
   const lead = (d) => `<path d="${d}" stroke="#4d5462" stroke-width="4.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" stroke="#cfd5e0" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" transform="translate(0 -.9)" stroke="#fff" stroke-opacity=".75" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
   const sh = (g) => `<g filter="url(#shd)">${g}</g>`;
-  const CHAR = '<ellipse rx="19" ry="13" fill="#17110d" opacity=".85"/><path d="M-11-4l6 5-3 6M7-8l-4 8 6 4" stroke="#6b4426" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="-3" cy="2" r="2" fill="#ff6a2b" opacity=".85"/><g class="smoke" pointer-events="none"><circle cx="-5" cy="-14" r="3.2" fill="#c9c2bb"><animate attributeName="cy" from="-14" to="-48" dur="2.4s" begin="0s" repeatCount="indefinite"/><animate attributeName="r" from="2.5" to="8" dur="2.4s" begin="0s" repeatCount="indefinite"/><animate attributeName="opacity" from=".55" to="0" dur="2.4s" begin="0s" repeatCount="indefinite"/></circle><circle cx="3" cy="-14" r="3.2" fill="#c9c2bb"><animate attributeName="cy" from="-14" to="-48" dur="2.4s" begin="0.8s" repeatCount="indefinite"/><animate attributeName="r" from="2.5" to="8" dur="2.4s" begin="0.8s" repeatCount="indefinite"/><animate attributeName="opacity" from=".55" to="0" dur="2.4s" begin="0.8s" repeatCount="indefinite"/></circle><circle cx="-1" cy="-14" r="3.2" fill="#c9c2bb"><animate attributeName="cy" from="-14" to="-48" dur="2.4s" begin="1.6s" repeatCount="indefinite"/><animate attributeName="r" from="2.5" to="8" dur="2.4s" begin="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" from=".55" to="0" dur="2.4s" begin="1.6s" repeatCount="indefinite"/></circle></g>';
+  const PUFF = [0, 1, 2, 3].map((k) => `<circle class="fx-puff" data-k="${k}" cx="${(k % 2 ? 5 : -5)}" cy="-10" r="6" fill="#8b8f99" opacity="0"/>`).join('');
+  const CHAR = PUFF + '<ellipse rx="19" ry="13" fill="#17110d" opacity=".85"/><path d="M-11-4l6 5-3 6M7-8l-4 8 6 4" stroke="#6b4426" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="-3" cy="2" r="2" fill="#ff6a2b" opacity=".85"/><g class="smoke" pointer-events="none"><circle cx="-5" cy="-14" r="3.2" fill="#c9c2bb"><animate attributeName="cy" from="-14" to="-48" dur="2.4s" begin="0s" repeatCount="indefinite"/><animate attributeName="r" from="2.5" to="8" dur="2.4s" begin="0s" repeatCount="indefinite"/><animate attributeName="opacity" from=".55" to="0" dur="2.4s" begin="0s" repeatCount="indefinite"/></circle><circle cx="3" cy="-14" r="3.2" fill="#c9c2bb"><animate attributeName="cy" from="-14" to="-48" dur="2.4s" begin="0.8s" repeatCount="indefinite"/><animate attributeName="r" from="2.5" to="8" dur="2.4s" begin="0.8s" repeatCount="indefinite"/><animate attributeName="opacity" from=".55" to="0" dur="2.4s" begin="0.8s" repeatCount="indefinite"/></circle><circle cx="-1" cy="-14" r="3.2" fill="#c9c2bb"><animate attributeName="cy" from="-14" to="-48" dur="2.4s" begin="1.6s" repeatCount="indefinite"/><animate attributeName="r" from="2.5" to="8" dur="2.4s" begin="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" from=".55" to="0" dur="2.4s" begin="1.6s" repeatCount="indefinite"/></circle></g>';
 
 
   // микросхема в корпусе DIP: чёрный корпус с ключом-выемкой, маркировка, серебристые ножки до выводов
@@ -102,16 +103,16 @@
       }
       case 'lamp': {
         const b = c ? c.brightness : 0, on = b > 0.02, k = Math.min(1, Math.sqrt(b));
-        return lead('M-50 0H-22Q-12 0 -9 18M50 0H22Q12 0 9 18') + (on ? `<circle cy="-6" r="${28 + 16 * k}" fill="url(#gl-lamp)" opacity="${Math.min(1, 0.4 + k)}"/>` : '') +
+        return lead('M-50 0H-22Q-12 0 -9 18M50 0H22Q12 0 9 18') + (on ? `<circle class="fx-glow" data-flick="1" data-o="${Math.min(1, 0.4 + k).toFixed(2)}" cy="-6" r="${28 + 16 * k}" fill="url(#gl-lamp)" opacity="${Math.min(1, 0.4 + k)}"/><circle class="fx-glow" data-o="${(0.18 * k).toFixed(2)}" cy="-6" r="${64 + 30 * k}" fill="url(#gl-lamp)" opacity="${(0.18 * k).toFixed(2)}"/>` : '') +
           sh(`<rect x="-10" y="12" width="20" height="14" rx="3" fill="url(#rpBrass)" stroke="#6e5014"/><path d="M-10 16H10M-10 20H10M-10 24H10" stroke="#6e5014" stroke-width="1"/><path d="M-8 26H8L5 30H-5Z" fill="#555c6a"/>` +
             `<path d="M-6 12Q-9 8 -11 2A17 17 0 1 1 11 2Q9 8 6 12Z" fill="${on ? '#fff6cf' : '#e6f0f7'}" fill-opacity="${on ? 0.96 : 0.5}" stroke="#a9bccd" stroke-width="1.4"/>`) +
-          `<path d="M-4 12V2M4 12V2" stroke="#6f7787" stroke-width="1.3"/><path d="M-4 2Q-5-6-2.5-2T0-2T2.5-2T4 2" stroke="${on ? '#ff9f1c' : '#7b8191'}" stroke-width="${on ? 2.2 : 1.4}" fill="none" stroke-linecap="round"/>` +
+          `<path d="M-4 12V2M4 12V2" stroke="#6f7787" stroke-width="1.3"/><path class="${on ? 'fx-fil' : ''}" d="M-4 2Q-5-6-2.5-2T0-2T2.5-2T4 2" stroke="${on ? '#ff9f1c' : '#7b8191'}" stroke-width="${on ? 2.2 : 1.4}" fill="none" stroke-linecap="round"/>` +
           `<path d="M-11-12Q-8-19 0-20" stroke="#fff" stroke-width="2" fill="none" opacity=".75" stroke-linecap="round"/>` + (c && c.burnt ? CHAR : '');
       }
       case 'led': {
         const col = it.color || 'red', h = LEDC[col] || LEDC.red, on = c && c.on, br = c && c.brightness !== undefined ? c.brightness : 1;
         const dome = on ? h : '#7d8493', op = on ? 0.97 : 0.62;
-        return (on ? `<circle cy="-8" r="${30 + 16 * br}" fill="url(#gl-${col})" opacity="${0.45 + 0.55 * br}"/>` : '') +
+        return (on ? `<circle class="fx-glow" data-b="${br.toFixed(2)}" data-o="${(0.45 + 0.55 * br).toFixed(2)}" cy="-8" r="${30 + 16 * br}" fill="url(#gl-${col})" opacity="${0.45 + 0.55 * br}"/><circle class="fx-glow" data-o="${(0.2 * br).toFixed(2)}" cy="-8" r="${62 + 24 * br}" fill="url(#gl-${col})" opacity="${(0.2 * br).toFixed(2)}"/>` : '') +
           lead('M-50 0H-8Q-7 0-7 4V12M50 0H8Q7 0 7 4V12') +
           sh(`<path d="M-13 10V-6A13 15 0 0 1 13-6V10Z" fill="${dome}" fill-opacity="${op}" stroke="${on ? '#fff' : '#555c6a'}" stroke-opacity=".5"/><rect x="-15" y="10" width="30" height="4.5" rx="1.5" fill="${on ? h : '#69707f'}" fill-opacity=".9" stroke="#444b58" stroke-opacity=".6"/>` +
             `<path d="M-6-14Q-9-8-8 4" stroke="#fff" stroke-opacity="${on ? 0.8 : 0.45}" stroke-width="2.6" fill="none" stroke-linecap="round"/>` +
@@ -120,8 +121,8 @@
       case 'buzzer': {
         const snd = c ? c.sound || 0 : 0;
         return (snd > 0.02 ? [0, 1, 2].map((k) => `<path class="fx-wave" data-k="${k}" d="M${24 + k * 8} -${8 + k * 5}Q${30 + k * 8} 0 ${24 + k * 8} ${8 + k * 5}" stroke="#ffd166" stroke-width="2.5" fill="none" stroke-linecap="round"/>`).join('') : '') +
-          lead('M-50 0H-18M50 0H18') + sh(`<ellipse cy="0" rx="19" ry="19" fill="url(#rpBlack)" stroke="#06070a"/><ellipse rx="14" ry="14" fill="#101216" stroke="#33384a"/><circle r="3.4" fill="#000" stroke="#555c6a"/>` +
-            `<path d="M-12-8Q-8-13 0-13" stroke="#fff" stroke-opacity=".35" stroke-width="2" fill="none" stroke-linecap="round"/>`) + T(-12, -9, '+', 10, '#ffd166') + burnt;
+          lead('M-50 0H-18M50 0H18') + (snd > 0.02 ? '<g class="fx-shake">' : '<g>') + sh(`<ellipse cy="0" rx="19" ry="19" fill="url(#rpBlack)" stroke="#06070a"/><ellipse rx="14" ry="14" fill="#101216" stroke="#33384a"/><circle r="3.4" fill="#000" stroke="#555c6a"/>` +
+            `<path d="M-12-8Q-8-13 0-13" stroke="#fff" stroke-opacity=".35" stroke-width="2" fill="none" stroke-linecap="round"/>`) + '</g>' + T(-12, -9, '+', 10, '#ffd166') + burnt;
       }
       case 'diode':
       case 'zener': {
@@ -152,7 +153,7 @@
         const sp = c ? c.speed || 0 : 0, blades = Array.from({ length: 5 }, (_, i) => `<path transform="rotate(${i * 72})" d="M0 0C4-4 13-20 7-22C0-24-8-12 0 0Z" fill="#9fb4d6" stroke="#3f4a5e" stroke-width="1"/>`).join('');
         return lead('M-50 0H-34M50 0H30') + sh(`<rect x="-40" y="-18" width="44" height="36" rx="9" fill="url(#rpSteel)" stroke="#4b5260"/><rect x="-40" y="-18" width="10" height="36" rx="4" fill="#2b3140"/><path d="M-30-12H0M-30-6H0" stroke="#6a7384" stroke-opacity=".5"/>` +
           `<circle cx="-34" cy="-9" r="2.6" fill="url(#rpBrass)"/><circle cx="-34" cy="9" r="2.6" fill="url(#rpBrass)"/><rect x="4" y="-3" width="12" height="6" rx="2" fill="url(#rpSteel)"/>`) +
-          `<g transform="translate(24 0)"><g class="fan-rot" data-id="${it.id}" data-speed="${sp.toFixed(3)}">${blades}</g><circle r="4.5" fill="#dfe5f0" stroke="#3f4a5e"/></g>` + (c && c.burnt ? CHAR : '');
+          `<g transform="translate(24 0)"><g class="fan-rot" data-id="${it.id}" data-speed="${sp.toFixed(3)}">${blades}</g>${Math.abs(sp) > 0.25 ? `<circle r="23" fill="#cfe0ff" opacity="${Math.min(0.5, Math.abs(sp) * 0.55).toFixed(2)}"/>` : ''}<circle r="4.5" fill="#dfe5f0" stroke="#3f4a5e"/></g>` + (c && c.burnt ? CHAR : '');
       }
       case 'relay': {
         const on = !!(c && c.on), cu = 'url(#rpCu)';

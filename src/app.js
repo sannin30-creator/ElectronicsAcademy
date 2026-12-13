@@ -469,7 +469,12 @@ function renderProps() {
     updateMeter();
     return;
   }
-  const h = document.createElement('div'); h.textContent = `${it.ref} — ${TYPES[it.type].name}`; h.style.color = '#edf4ff'; h.style.fontWeight = '600'; box.appendChild(h);
+  fillItemProps(box, it, { before: pushHistory, after: recompute, again: renderProps, real: true });
+  const live = document.createElement('div'); live.id = 'propLive'; live.className = 'help'; box.appendChild(live);
+  updateMeter();
+}
+function fillItemProps(box, it, ctx) {
+  if (ctx.title !== null) { const h = document.createElement('div'); h.textContent = ctx.title || `${it.ref} — ${TYPES[it.type].name}`; h.style.color = '#edf4ff'; h.style.fontWeight = '600'; box.appendChild(h); }
   const numField = (label, min, max, step, key) => {
     const l = document.createElement('label'); l.textContent = label; box.appendChild(l);
     const inp = document.createElement('input'); inp.type = 'number'; inp.min = min; inp.max = max; inp.step = step; inp.value = it[key];
@@ -477,8 +482,8 @@ function renderProps() {
     inp.addEventListener('input', () => {
       const v = parseFloat(inp.value);
       if (!(v >= min && v <= max)) return;
-      if (!inp._h) { pushHistory(); inp._h = true; }
-      it[key] = v; recompute();
+      if (!inp._h) { ctx.before(); inp._h = true; }
+      it[key] = v; ctx.after();
     });
     box.appendChild(inp);
   };
@@ -488,7 +493,7 @@ function renderProps() {
     const show = () => { l.textContent = `${label}: ${inp.value} ${unit}`; };
     show();
     let h = false;
-    inp.addEventListener('input', () => { if (!h) { pushHistory(); h = true; } it[key] = (+inp.value) / scale; show(); recompute(); });
+    inp.addEventListener('input', () => { if (!h) { ctx.before(); h = true; } it[key] = (+inp.value) / scale; show(); ctx.after(); });
     inp.addEventListener('change', () => { h = false; });
     box.appendChild(inp);
   };
@@ -500,7 +505,7 @@ function renderProps() {
     const wl = document.createElement('label'); wl.textContent = 'Форма сигнала'; box.appendChild(wl);
     const ws = document.createElement('select');
     ws.innerHTML = `<option value="square"${it.wave === 'square' ? ' selected' : ''}>прямоугольный (меандр)</option><option value="sine"${it.wave === 'sine' ? ' selected' : ''}>синус</option>`;
-    ws.onchange = () => { pushHistory(); it.wave = ws.value; recompute(); renderProps(); };
+    ws.onchange = () => { ctx.before(); it.wave = ws.value; ctx.after(); ctx.again(); };
     box.appendChild(ws);
     numField(it.wave === 'sine' ? 'Амплитуда, В' : 'Высокий уровень, В', 0.5, 48, 0.5, 'value');
     numField('Частота, Гц', 0.1, 100000, 1, 'freq');
@@ -511,7 +516,7 @@ function renderProps() {
     const gl = document.createElement('label'); gl.textContent = 'Функция вентиля'; box.appendChild(gl);
     const gs = document.createElement('select');
     gs.innerHTML = Object.entries(S.GATE_KINDS).map(([k, n]) => `<option value="${k}"${it.kind === k ? ' selected' : ''}>${n}</option>`).join('');
-    gs.onchange = () => { pushHistory(); it.kind = gs.value; state.wires = state.wires.filter((w) => !((w.a === it.id && hiddenPin(it, w.ai)) || (w.b === it.id && hiddenPin(it, w.bi)))); recompute(); renderProps(); };
+    gs.onchange = () => { ctx.before(); it.kind = gs.value; state.wires = state.wires.filter((w) => !((w.a === it.id && hiddenPin(it, w.ai)) || (w.b === it.id && hiddenPin(it, w.bi)))); ctx.after(); ctx.again(); };
     box.appendChild(gs);
   }
   if (it.type === 'gate' || it.type === 'dff') numField('Питание логики, В', 3, 15, 1, 'value');
@@ -524,7 +529,7 @@ function renderProps() {
     const l = document.createElement('label'); l.textContent = 'Типовые номиналы'; box.appendChild(l);
     const sel = document.createElement('select');
     sel.innerHTML = '<option value="">выбрать…</option>' + [10, 100, 220, 330, 470, 1000, 4700, 10000, 100000].map((v) => `<option value="${v}">${v >= 1000 ? v / 1000 + ' кΩ' : v + ' Ω'}</option>`).join('');
-    sel.onchange = () => { if (sel.value) { pushHistory(); it.value = +sel.value; recompute(); renderProps(); } };
+    sel.onchange = () => { if (sel.value) { ctx.before(); it.value = +sel.value; ctx.after(); ctx.again(); } };
     box.appendChild(sel);
   }
   if (it.type === 'lamp') numField('Сопротивление нити, Ω', 5, 10000, 5, 'value');
@@ -533,21 +538,19 @@ function renderProps() {
     const l = document.createElement('label'); l.textContent = 'Цвет'; box.appendChild(l);
     const sel = document.createElement('select');
     sel.innerHTML = Object.entries(LED_COLORS).map(([k, c]) => `<option value="${k}"${k === it.color ? ' selected' : ''}>${c.name} (${c.vf} В)</option>`).join('');
-    sel.onchange = () => { pushHistory(); it.color = sel.value; recompute(); };
+    sel.onchange = () => { ctx.before(); it.color = sel.value; ctx.after(); };
     box.appendChild(sel);
   }
   if (it.type === 'switch') {
     const b = document.createElement('button'); b.className = 'btn'; b.textContent = it.on ? 'Разомкнуть' : 'Замкнуть';
-    b.onclick = () => { pushHistory(); it.on = !it.on; ui.toggle = { id: it.id, t: performance.now() }; if (window.Sound) Sound.click(); recompute(); renderProps(); };
+    b.onclick = () => { ctx.before(); it.on = !it.on; if (ctx.real) ui.toggle = { id: it.id, t: performance.now() }; if (window.Sound) Sound.click(); ctx.after(); ctx.again(); };
     box.appendChild(b);
   }
   if (it.type !== 'ground') {
     const b = document.createElement('button'); b.className = 'btn'; b.textContent = '⇄ Перевернуть';
-    b.onclick = () => { pushHistory(); it.flip = !it.flip; recompute(); };
+    b.onclick = () => { ctx.before(); it.flip = !it.flip; ctx.after(); };
     box.appendChild(b);
   }
-  const live = document.createElement('div'); live.id = 'propLive'; live.className = 'help'; box.appendChild(live);
-  updateMeter();
 }
 
 // ---------- рисование ----------
@@ -883,6 +886,21 @@ function animateFx(now) {
     const acc = (t - st.a) * 220 - st.w * 16; st.w += acc * dtf; st.a += st.w * dtf; needle.set(id, st);
     n.setAttribute('transform', `rotate(${st.a.toFixed(1)} 0 8)`);
   });
+  { // реалистичное свечение: нить лампы мерцает, светодиод слегка «дышит», сгоревшее дымит
+    const fb = Math.floor(now / 70);
+    svg.querySelectorAll('.fx-glow').forEach((g) => {
+      const o = +g.dataset.o || 1; let m = 0.94 + 0.06 * Math.sin(now / 420 + o * 9);
+      if (g.dataset.flick) m *= 0.9 + 0.1 * rnd(fb + Math.round(o * 100));
+      g.setAttribute('opacity', Math.min(1, o * m).toFixed(3));
+    });
+    svg.querySelectorAll('.fx-fil').forEach((f) => { f.setAttribute('opacity', (0.78 + 0.22 * rnd(fb * 3 + 1)).toFixed(2)); });
+    svg.querySelectorAll('.fx-puff').forEach((c) => {
+      const k = +c.dataset.k, ph = ((now / 1700) + k * 0.25) % 1;
+      c.setAttribute('transform', `translate(${(Math.sin(ph * 6 + k) * 5).toFixed(1)} ${(-ph * 34).toFixed(1)}) scale(${(0.5 + ph * 1.4).toFixed(2)})`);
+      c.setAttribute('opacity', (Math.sin(Math.min(1, ph) * Math.PI) * 0.42).toFixed(2));
+    });
+    svg.querySelectorAll('.fx-shake').forEach((g) => { g.setAttribute('transform', `translate(${(rnd(fb) * 1.6 - 0.8).toFixed(2)} ${(rnd(fb + 9) * 1.6 - 0.8).toFixed(2)})`); });
+  }
   svg.querySelectorAll('.fx-ray').forEach((r) => { r.setAttribute('opacity', ((+r.dataset.o) * (0.75 + 0.25 * Math.sin(now / 350 + (+r.dataset.k) * 0.8))).toFixed(2)); });
   svg.querySelectorAll('.fx-flame').forEach((f) => {
     const k = +f.dataset.k, fl = 1 + 0.12 * Math.sin(now / 110) + 0.07 * Math.sin(now / 47);
@@ -1320,6 +1338,7 @@ window.EA = {
     const l = lesson(), st = prog.tasks[l.id] || [];
     return { items: state.items, wires: state.wires, sel: ui.sel && ui.sel.kind === 'item' ? item(ui.sel.id) : null, mode: ui.mode, report, lessonId: l.id, tasksDone: st.filter(Boolean).length, meter: $('meter').value, timebase: sim.window, running };
   },
+  fillProps: fillItemProps, newItemDefaults(type, props) { return { id: 0, type, x: 0, y: 0, flip: false, ref: '', ...TYPES[type].defaults, ...(props || {}) }; }, addWithProps(type, props) { const n = state.items.length; addComponent(type); const it = state.items[state.items.length - 1]; if (it && state.items.length > n) { Object.assign(it, props || {}); if (type === 'switch') it.on = !!(props && props.on); recompute(); } return it; },
   undo, deleteSelected, fitView, flipSelected() { const it = ui.sel && ui.sel.kind === 'item' ? item(ui.sel.id) : null; if (it && it.type !== 'ground') { pushHistory(); it.flip = !it.flip; recompute(); } }, hasSel: () => !!ui.sel, selKind: () => (ui.sel ? ui.sel.kind : null), canUndo: () => history.length > 0, deleteMode: () => ui.deleteMode,
   zoomBy(k) { const m = { x: zoom.x + zoom.w / 2, y: zoom.y + zoom.h / 2 }; zoomAt(m.x, m.y, k); }, relayout() { applyZoom(); },
   loadExample, gotoLesson, setMode, setWireKind: (k) => { ui.wireKind = k === 'wire' ? 'wire' : 'trace'; syncWireKind(); }, wireKind: () => ui.wireKind,
