@@ -178,7 +178,7 @@
     $('mMenu').onclick = menuSheet;
     $('nParts').onclick = partsSheet; $('nLes').onclick = lessonSheet; $('nTool').onclick = toolSheet;
     $('nRun').onclick = () => { closeSheet(); press('run'); vib(15); };
-    $('mView').onclick = () => { viewIdx = (viewIdx + 1) % VIEWS.length; press(VIEWS[viewIdx]); refresh(true); toast(VIEW_NAME[VIEWS[viewIdx]]); };
+    $('mView').onclick = () => { viewIdx = (viewIdx + 1) % VIEWS.length; press(VIEWS[viewIdx]); refresh(true); toast('Сейчас: ' + VIEW_NAME[VIEWS[viewIdx]]); };
     $('mUndo').onclick = () => { window.EA.undo(); vib(8); refresh(true); };
     $('mErase').onclick = () => { press('deleteMode'); setTimeout(() => { refresh(true); toast(window.EA.deleteMode() ? 'Ластик: касайся деталей и проводов' : 'Ластик выключен'); }, 20); };
     $('mIn').onclick = () => window.EA.zoomBy(1.4); $('mOut').onclick = () => window.EA.zoomBy(1 / 1.4); $('mFit').onclick = () => window.EA.fitView();
@@ -199,7 +199,7 @@
     $('mTtl').textContent = l ? l.title : 'Электроника';
     $('mUndo').disabled = !E.canUndo(); $('mErase').classList.toggle('on', E.deleteMode());
     const v = s.mode === 'real' ? 'breadboard' : s.mode === 'paper' ? 'paperBtn' : 'schematic'; viewIdx = VIEWS.indexOf(v);
-    $('mView').innerHTML = ico(VIEW_ICO[v], 24) + '<small>' + VIEW_NAME[v] + '</small>';
+    $('mView').innerHTML = ico(VIEW_ICO[v], 24) + '<span class="mv-t"><i>Сейчас:</i><b>' + VIEW_NAME[v] + '</b></span>'; $('mView').setAttribute('aria-label', 'Сейчас: ' + VIEW_NAME[v] + '. Нажми, чтобы сменить вид');
     const inf = $('mInfo'); if (inf) document.body.style.setProperty('--info', inf.offsetHeight + 'px');
     const bar = $('mSel'); bar.hidden = !kind || !!sheetKind;
     if (kind) { $('mSelName').textContent = kind === 'item' && sel ? (sel.ref || '') + ' ' + (window.Solver.TYPES[sel.type] ? window.Solver.TYPES[sel.type].name : '') : 'Связь'; $('mSelFlip').hidden = !(kind === 'item' && sel && sel.type !== 'ground'); }

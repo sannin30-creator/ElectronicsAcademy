@@ -128,7 +128,7 @@
     document.body.appendChild(root);
     topS = root.querySelector('.fr-ttl small'); topT = root.querySelector('.fr-ttl b'); task = root.querySelector('.fr-task'); slot = root.querySelector('.fr-slot'); chip = root.querySelector('.fr-chip'); toast = root.querySelector('.fr-toast'); toolsEl = root.querySelector('.fr-tools');
     $('frLv').onclick = showLevels; $('frMenu').onclick = showMenu;
-    $('frView').onclick = () => { const m = window.EA.snapshot().mode; window.EA.setMode(m === 'real' ? 'paper' : m === 'paper' ? 'schematic' : 'real'); say({ real: 'Вид: детали на плате', paper: 'Вид: лист бумаги', schematic: 'Вид: принципиальная схема' }[window.EA.snapshot().mode]); };
+    $('frView').onclick = () => { const m = window.EA.snapshot().mode; window.EA.setMode(m === 'real' ? 'paper' : m === 'paper' ? 'schematic' : 'real'); say({ real: 'Сейчас: детали на плате', paper: 'Вид: лист бумаги', schematic: 'Вид: принципиальная схема' }[window.EA.snapshot().mode]); };
     task.lastChild.onclick = () => { if (task.classList.contains('ok')) $('lNext').click(); else showHow(); };
     $('frUndo').onclick = () => $('undo').click(); $('frHint').onclick = showHint;
     $('frRun').onclick = () => {

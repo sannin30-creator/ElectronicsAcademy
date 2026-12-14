@@ -6,7 +6,8 @@
   if (!R || !EA) return;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const sfx = (n) => { if (window.Sound) Sound.sfx(n); };
+  let quiet = false;
+  const sfx = (n) => { if (quiet && n === 'screw') return; if (window.Sound) Sound.sfx(n); };
   const SK = 'ea_repair_v1';
   let st = { coins: 50, done: {}, stats: { jobs: 0, burnt: 0 } };
   try { const s = JSON.parse(localStorage.getItem(SK)); if (s && typeof s === 'object') st = { coins: s.coins === undefined ? 50 : s.coins, done: s.done || {}, stats: Object.assign({ jobs: 0, burnt: 0 }, s.stats) }; } catch (e) { /* первый запуск */ }
@@ -21,6 +22,8 @@
   let caseOpen = false, board = 0, mode = 'V', blackSel = false, probe = { red: null, black: null }, first = null, reading = null, popup = null, logs = [], msg = '', raf = 0, last = 0, ang = {}, busy = false;
 
   const SC = window.RepairScene;
+  let use3d = true, scene3d = null;
+  try { use3d = localStorage.getItem('ea_rp3d') !== '0'; } catch (e) { /* не критично */ }
   let amb = { buzz: false, motor: 0, radio: false, tv: 0 };
   const ambient = (z) => { if (window.Sound) Sound.update(z || amb); };
   let tool = 'meter', screwsIn = 4, inBoard = false, layout = {}, asmN = 0, asmP = [], looked = false, shakeZone = false;
@@ -97,8 +100,18 @@
   }
 
   // ---------- рабочий стол ----------
-  const seq = () => { const l = [{ id: 'bot', t: 'Нижний корпус', icon: '▭' }]; dev.boards.forEach((n, k) => l.push({ id: 'pcb' + k, t: dev.boards.length > 1 ? 'Плата «' + n + '»' : 'Плата', icon: '▦' })); l.push({ id: 'top', t: 'Верхняя крышка', icon: '▭' }, { id: 'scr', t: 'Винты ×4', icon: '🔩' }); return l; };
-  const defPos = (id) => ({ top: [20, 26], bot: [80, 26], pcb0: [50, 80], pcb1: [20, 80], pcb2: [80, 80] }[id] || [50, 80]);
+  const seq = () => {
+    const DV = window.Workshop3DDevs, L = DV && DV.list(devKey(), dev.boards);
+    if (L) return L.concat({ id: 'scr', t: 'Винты ×4', icon: '🔩' });
+    const l = [{ id: 'bot', t: 'Нижний корпус', icon: '▭' }]; dev.boards.forEach((n, k) => l.push({ id: 'pcb' + k, t: dev.boards.length > 1 ? 'Плата «' + n + '»' : 'Плата', icon: '▦' })); l.push({ id: 'top', t: 'Верхняя крышка', icon: '▭' }, { id: 'scr', t: 'Винты ×4', icon: '🔩' }); return l;
+  };
+  const hasBP = () => !!(window.Workshop3DDevs && window.Workshop3DDevs.BP[devKey()]);
+  const tileOf = (q) => `<div class="rp-tile"><i>${q.icon || '◻'}</i></div>`;
+  const defPos = (id) => {
+    const f = { top: [20, 26], bot: [80, 26], pcb0: [50, 80], pcb1: [20, 80], pcb2: [80, 80] }[id]; if (f && !hasBP()) return f;
+    const q = seq().filter((x) => x.id !== 'scr'), i = q.findIndex((x) => x.id === id), n = Math.max(1, q.length), c = 4, row = Math.floor(i / c), col = i % c, inRow = Math.min(c, n - row * c);
+    return [(col + 0.5) * 100 / inRow * 0.8 + 10, 22 + row * 30];
+  };
   const posOf = (id) => layout[id] || defPos(id);
   const cleanOf = (k) => (job.clean && job.clean[k]) || 0;
   const placedIds = () => asmP.slice();
@@ -111,22 +124,27 @@
     const placed = new Set(placedIds()), sq = seq();
     let h = '';
     const card = (id, svgHtml, label, extra) => placed.has(id) ? '' : `<div class="rp-pt" data-pt="${id}" style="left:${posOf(id)[0]}%;top:${posOf(id)[1]}%">${svgHtml}<span class="rp-ptl">${esc(label)}</span>${extra || ''}</div>`;
-    h += card('top', SC.shellTop(devKey()), 'Верхняя крышка', '<button class="rp-ptb" data-act="place" data-id="top">⬇</button>');
-    h += card('bot', SC.shellBottom(devKey()), 'Нижний корпус', '<button class="rp-ptb" data-act="place" data-id="bot">⬇</button>');
+    if (hasBP()) sq.forEach((q) => { if (q.id === 'scr' || q.id.startsWith('pcb')) return; h += card(q.id, tileOf(q), q.t, `<button class="rp-ptb" data-act="place" data-id="${q.id}">⬇</button>`); });
+    else {
+      h += card('top', SC.shellTop(devKey()), 'Верхняя крышка', '<button class="rp-ptb" data-act="place" data-id="top">⬇</button>');
+      h += card('bot', SC.shellBottom(devKey()), 'Нижний корпус', '<button class="rp-ptb" data-act="place" data-id="bot">⬇</button>');
+    }
     dev.boards.forEach((n, k) => { h += card('pcb' + k, SC.pcbThumb((MASK_BY[devKey()] || ['green'])[k] || 'green', n.toUpperCase(), k), dev.boards.length > 1 ? 'Плата «' + n + '»' : 'Плата', `<button class="rp-ptb" data-act="place" data-id="pcb${k}">⬇</button><button class="rp-ptb l" data-act="look" data-k="${k}">🔍</button>`); });
     const pl = placedIds();
-    h += `<div class="rp-zone${shakeZone ? ' shake' : ''}" id="rpZone"><span class="rp-zl">${asmN ? 'Собрано: ' + pl.length + '/' + (sq.length - 1) : 'Собирать здесь'}</span>${pl.map((id, i) => `<div class="rp-layer" style="left:${8 + i * 4}%;top:${14 + i * 5}%">${id === 'bot' ? SC.shellBottom(devKey()) : id === 'top' ? SC.shellTop(devKey()) : SC.pcbThumb('green', '', 1)}</div>`).join('')}</div>`;
+    h += `<div class="rp-zone${shakeZone ? ' shake' : ''}" id="rpZone"><span class="rp-zl">${asmN ? 'Собрано: ' + pl.length + '/' + (sq.length - 1) : 'Собирать здесь'}</span>${pl.map((id, i) => `<div class="rp-layer" style="left:${8 + i * 4}%;top:${14 + i * 5}%">${hasBP() && !id.startsWith('pcb') ? tileOf(sq.find((x) => x.id === id) || {}) : id === 'bot' ? SC.shellBottom(devKey()) : id === 'top' ? SC.shellTop(devKey()) : SC.pcbThumb('green', '', 1)}</div>`).join('')}</div>`;
     h += `<div class="rp-tray"><b>Лоток</b><div>${Array.from({ length: 4 - screwsIn }, () => SC.screw(18)).join('') || '<small>пусто</small>'}</div></div>`;
     return h;
   }
   function matView() {
+    if (use3d && window.Workshop3D && !(inBoard && caseOpen)) return '<div class="rp-mat w3on" id="rpMat"><div id="w3host"></div></div>';
     let inner;
     if (inBoard && caseOpen) inner = `<div class="rp-matboard"><button class="btn inline" data-act="toTable">← На стол</button>${boardView()}</div>`;
     else if (!caseOpen) inner = closedView(false);
     else if (asmN >= seq().length - 1) inner = closedView(true);
     else inner = openView();
     const keys = '<div class="rp-keys"><span>☝ Перетащить деталь</span><span>🔍 Выбери нужную плату</span><span>⬇ Собирай в центре</span></div>';
-    const tools = caseOpen ? '' : `<div class="rp-tools"><button class="rp-tool" data-act="case" title="Открутить все винты сразу">${SC.driverSvg}<small>Все винты</small></button></div>`;
+    const t3 = window.Workshop3D ? '<button class="rp-tool" data-act="to3d" title="3D-стол: можно вращать и приближать"><i style="font-size:22px">🎲</i><small>3D стол</small></button>' : '';
+    const tools = `<div class="rp-tools">${caseOpen ? '' : `<button class="rp-tool" data-act="case" title="Открутить все винты сразу">${SC.driverSvg}<small>Все винты</small></button>`}${t3}</div>`;
     return `<div class="rp-mat${inBoard && caseOpen ? ' board' : ''}" id="rpMat">${keys}${inner}${tools}</div>`;
   }
   function todo() {
@@ -182,6 +200,42 @@
     const sq = seq();
     if (!caseOpen) { if (k >= screwsIn) return; screwsIn--; sfx('screw'); if (screwsIn === 0) { caseOpen = true; asmN = 0; asmP = []; sfx('snap'); setMsg('Корпус открыт. Детали разложены на коврике. Нажми на плату, чтобы осмотреть её.'); } else setMsg('Винтов осталось: ' + screwsIn); return render(); }
     if (asmN >= sq.length - 1 && k >= screwsIn) { screwsIn++; sfx('screw'); if (screwsIn === 4) { caseOpen = false; inBoard = false; asmN = 0; asmP = []; job.opened = true; sfx('ok'); setMsg('Прибор собран. Включи и проверь, потом сдавай работу.'); } return render(); }
+  }
+
+
+  // ---------- 3D-стол (workshop3d.js) ----------
+  function itemOf(idx) { return { id: idx + 1, type: dtype(idx), x: dev.items[idx][2], y: dev.items[idx][3], flip: false, ...(window.Solver.TYPES[dtype(idx)].defaults), ...dev.items[idx][1], ...(job.props[idx] || {}) }; }
+  function boardTex(bk) {
+    const mk = (MASK_BY[devKey()] || ['green'])[bk] || 'green', base = RepairArt.pcbBase(mk, dev.name.toUpperCase() + ' · ' + dev.boards[bk].toUpperCase(), 940, 460);
+    const mine = new Set(); dev.items.forEach((d, idx) => { if ((d[4] ? d[4].b : 0) === bk) mine.add(idx); });
+    let svg = `<svg viewBox="0 0 940 460" preserveAspectRatio="none" style="width:100%;height:100%;display:block;max-width:none;aspect-ratio:auto">${base.svg}`;
+    dev.wires.forEach((w) => { const ma = mine.has(w[0]), mb = mine.has(w[2]); if (ma && mb) { const A = EA.pinPos(itemOf(w[0]), w[1]), B = EA.pinPos(itemOf(w[2]), w[3]); svg += RepairArt.trace(A, B, Math.max(A.y, B.y) + 46 + ((w[0] * 7 + w[2] * 5) % 4) * 11, base.trace, 6); } });
+    mine.forEach((idx) => { const p = itemOf(idx); for (let i = 0; i < pinCount(idx); i++) svg += RepairArt.pad(EA.pinPos(p, i)); svg += RepairArt.silk(p, refOf(idx)); });
+    return svg + '</svg>';
+  }
+  function w3Data() {
+    const boards = dev.boards.map((n, bk) => {
+      const comps = [];
+      dev.items.forEach((d, idx) => {
+        if ((d[4] ? d[4].b : 0) !== bk || dtype(idx) === 'ground') return;
+        const c = R.compOf(dev, job, idx, res) || {}, f = R.activeFault(job, idx), p = itemOf(idx);
+        comps.push({ idx, type: dtype(idx), x: p.x, y: p.y, value: p.value, color: p.color, on: idx === dev.power ? job.powered : p.on, lit: Math.min(1, c.brightness || 0), speed: c.speed || 0, burnt: !!(c.burnt || (f && f.clue === 'burnt')) });
+      });
+      return { name: n, tex: boardTex(bk), comps, ok: boardOk(bk) };
+    });
+    return { dev: devKey(), key: job.order.id + ':' + devKey(), ext: exteriorSvg(), boards, screwsIn, caseOpen, placed: asmP.slice(), total: seq().length - 1, powered: !!job.powered };
+  }
+  function attach3d() {
+    const h = $('w3host'); if (!h || !job || !window.Workshop3D) return;
+    if (!scene3d) scene3d = window.Workshop3D.create({
+      sfx: (n) => sfx(n),
+      onScrew: (i) => { quiet = true; try { screwClick(i); } finally { quiet = false; } },
+      onPlace: (id) => tryPlace(id),
+      onLook: (k) => lookAt(k),
+      onPart: (idx, k) => { board = k; inBoard = true; popup = idx; sfx('tick'); render(); },
+      onFlat: () => { use3d = false; try { localStorage.setItem('ea_rp3d', '0'); } catch (e) { /* ok */ } render(); }
+    });
+    scene3d.start(); scene3d.attach(h); scene3d.sync(w3Data());
   }
 
   // ---------- плата ----------
@@ -261,7 +315,7 @@
   function render() {
     if (!ov) return; head();
     body.innerHTML = view === 'orders' ? ordersView() : benchView();
-    if (view === 'orders') stop();
+    if (view === 'orders') stop(); else attach3d();
   }
   function setMsg(m) { msg = m; const e = ov.querySelector('.rp-msg'); if (e) e.textContent = m; }
   function togglePower(on) {
@@ -390,6 +444,7 @@
     if (a === 'orders') { view = 'orders'; job = null; return render(); }
     if (!job) return;
     if (a === 'pw') return togglePower();
+    if (a === 'to3d') { use3d = true; try { localStorage.setItem('ea_rp3d', '1'); } catch (x) { /* ok */ } return render(); }
     if (a === 'screw') return screwClick(+t.dataset.k);
     if (a === 'place') { e.stopPropagation(); return tryPlace(t.dataset.id); }
     if (a === 'look') { e.stopPropagation(); return lookAt(+t.dataset.k); }

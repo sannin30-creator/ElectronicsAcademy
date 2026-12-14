@@ -1371,5 +1371,14 @@ window.EA = {
   },
   progress() { return { done: prog.done, lessons: Lessons.LESSONS.map((l) => ({ id: l.id, title: l.title, puzzle: !!l.stars, stars: l.stars || 0 })) }; },
 };
+// Единый набор градиентов и фильтров в самом начале страницы. Без него на телефоне корпуса деталей пропадали:
+// одинаковые id объявлены в десятках миниатюр палитры, а палитра там спрятана в закрытый лист (display:none),
+// и url(#...) указывал на недоступный первый экземпляр. Элемент должен быть в дереве и не иметь display:none.
+try {
+  const h = document.createElement('div');
+  h.innerHTML = '<svg id="eaGlobalDefs" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden;aspect-ratio:auto;max-width:none;pointer-events:none" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="gl-lamp"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".95"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/></radialGradient>' +
+    Object.entries(LED_COLORS).map(([k, q]) => `<radialGradient id="gl-${k}"><stop offset="0" stop-color="${q.hex}" stop-opacity=".95"/><stop offset="1" stop-color="${q.hex}" stop-opacity="0"/></radialGradient>`).join('') + Real.defs() + '</defs></svg>';
+  document.body.insertBefore(h.firstChild, document.body.firstChild);
+} catch (e) { /* не критично */ }
 try { { const v = localStorage.getItem('ea_view'); if (v === 'real' || v === 'paper') setMode(v); } } catch (e) { /* не критично */ }
 })();

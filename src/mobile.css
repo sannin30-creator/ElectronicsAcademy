@@ -154,3 +154,5 @@ body.mob .rp-boardwrap.rpz{height:clamp(250px,44dvh,440px)}
 body.mob .rp-pt{width:36%}
 body.mob .rp-bench{gap:10px}
 body.mob .rp-keys{display:none}
+
+.m-view .mv-t{display:flex;flex-direction:column;align-items:flex-start;line-height:1.1;text-align:left}.m-view .mv-t i{font-style:normal;font-size:10px;color:#cdbfae;opacity:.85}.m-view .mv-t b{font-size:13px;color:#fff3e0}
