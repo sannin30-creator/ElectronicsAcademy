@@ -363,6 +363,15 @@
     { id: 'p3_rail', dev: 'printer3d', title: 'Принтер нагревается, но не печатает', say: 'Сопло греется, а оси стоят на месте. Индикатор мигает.', pay: 480, faults: [F(3, 'short', 'none', 'стабилитрон пробит и закоротил шину 5 В')] },
     { id: 'p3_cold', dev: 'printer3d', title: 'Принтер сбивается во время печати', say: 'Печать идёт, потом по оси Y что-то щёлкает и всё останавливается.', pay: 460, faults: [F(13, 'open', 'cold', 'холодная пайка транзистора мотора Y')] },
     { id: 'p3_storm', dev: 'printer3d', title: 'Принтер после грозы', say: 'Была гроза, всё выключилось. Теперь не греется и не двигается.', pay: 560, faults: [F(3, 'short', 'none', 'стабилитрон пробит'), F(6, 'open', 'burnt', 'нагреватель сгорел'), F(11, 'open', 'burnt', 'мотор оси X сгорел')] },
+    { id: 'tv_spkwire', dev: 'tv', title: 'Телевизор без звука: провод динамика', say: 'Картинка есть, а звука нет совсем. Когда-то при переноске в корпусе что-то стукнуло.', pay: 420, faults: [F(10, 'open', 'linkw', 'провод динамика оторвался от платы звука (нужно отпаять и пропаять заново)', { link: 'lnP_spk' })] },
+    { id: 'tv_ribbon', dev: 'tv', title: 'Телевизор: экран тёмный, шлейф матрицы', say: 'Звук играет, а экран чёрный. Телевизор недавно двигали.', pay: 520, faults: [F(5, 'open', 'linkr', 'шлейф матрицы вышел из разъёма платы подсветки', { link: 'lnP_panel' }), F(6, 'open', 'linkr', 'шлейф матрицы вышел из разъёма платы подсветки', { link: 'lnP_panel' })] },
+    { id: 'cas_motorwire', dev: 'cassette', title: 'Плеер: лента не крутится', say: 'Кнопка нажимается, индикатор есть, а лента стоит. Внутри что-то болтается.', pay: 260, faults: [F(3, 'open', 'linkw', 'оторван провод мотора', { link: 'lnP_mot' })] },
+    { id: 'cd_motorwire', dev: 'cd', title: 'CD-плеер: диск не вращается', say: 'Лазер горит, а диск стоит на месте. Раньше крутил нормально.', pay: 520, faults: [F(8, 'open', 'linkw', 'провод мотора отпаялся от платы привода', { link: 'lnP_mot' })] },
+    { id: 'bl_motorwire', dev: 'blender', title: 'Блендер: мотор молчит', say: 'Нажимаю кнопку, индикатор горит, а нож не крутится. Пахнет не горелым, мотор просто молчит.', pay: 330, faults: [F(3, 'open', 'linkw', 'провод мотора оторван у пайки', { link: 'lnP_mot' })] },
+    { id: 'head_rwire', dev: 'headphones', title: 'Правый наушник молчит', say: 'Левый играет, правый не звучит вообще. Шнур целый, значит, дело внутри.', pay: 300, faults: [F(5, 'open', 'linkw', 'провод правого динамика оторвался от платы', { link: 'lnP_spr' })] },
+    { id: 'mon_ribbon', dev: 'monitor', title: 'Монитор: подсветка не включается', say: 'Картинка еле видна на свету, а подсветки нет. Монитор недавно разбирали.', pay: 560, faults: [F(5, 'open', 'linkr', 'шлейф подсветки вышел из разъёма', { link: 'lnP_panel' }), F(6, 'open', 'linkr', 'шлейф подсветки вышел из разъёма', { link: 'lnP_panel' })] },
+    { id: 'tetris_lcd', dev: 'tetris', title: 'Тетрис: экран не светится', say: 'Звук есть, фигурки падают, а экран пустой. Контакт шлейфа окислился.', pay: 380, faults: [F(5, 'open', 'linkr', 'контакты шлейфа дисплея окислились и не касаются разъёма', { link: 'lnP_lcd' })] },
+    { id: 'con_drvwire', dev: 'console', title: 'Приставка: привод не вращает диск', say: 'Вентилятор шумит, индикатор горит, а диск не крутится.', pay: 640, faults: [F(13, 'open', 'linkr', 'шлейф привода плохо вставлен в разъём', { link: 'lnP_drv' })] },
   ];
 
   // ---------- физика ---------- ---------- ----------
@@ -490,8 +499,9 @@
     job.props[idx] = { ...(job.props[idx] || {}), ...opt.props };
     job.spent += opt.price; job.replaced.push(idx);
     // деталь исправна и уже стоит как надо: замена была зря
-    if (f) f.fixed = true; else if (isNom(cur)) job.wasted++;
-    return { fixed: !!f, same: isNom(next), cost: opt.price };
+    const linkF = f && (f.clue === 'linkw' || f.clue === 'linkr');
+    if (f && !linkF) f.fixed = true; else if (!f && isNom(cur) || linkF) job.wasted++;
+    return { fixed: !!f && !linkF, same: isNom(next), cost: opt.price, linkFault: !!linkF };
   }
   // перепайка выводов: чинит только «холодную» пайку
   function resolder(dev, job, idx) {
@@ -499,6 +509,12 @@
     if (f && (f.clue === 'cold' || f.clue === 'wire')) { f.fixed = true; job.replaced.push(idx); return { fixed: true }; }
     return { fixed: false };
   }
+  // ремонт соединения: провод пропаивают заново, шлейф переустанавливают
+  function fixLink(dev, job, linkId) {
+    const fs = job.faults.filter((f) => f.link === linkId && !f.fixed); fs.forEach((f) => { f.fixed = true; job.replaced.push(f.i); });
+    return { fixed: fs.length > 0 };
+  }
+  const linkFaultOf = (job, linkId) => job.faults.find((f) => f.link === linkId && !f.fixed);
   // перемычка: чинит оторванную дорожку (дорожку не склеить, рядом пускают провод)
   function jumper(dev, job, idx) {
     const f = activeFault(job, idx);
@@ -536,5 +552,5 @@
   };
   const clientOf = (o) => CLIENTS[ORDERS.indexOf(o) % CLIENTS.length];
   const sayOf = (o) => (clientOf(o)[2] === 'f' && SAY_F[o.id]) || o.say;
-  return { DEVICES, ORDERS, CLIENTS, clientOf, sayOf, SAY_F, PRICE, REFP, refs, makeJob, nominal, build, jumper, simulate, compOf, measure, runTests, options, replace, resolder, hint, orderStars, docVoltages, activeFault, gndPin };
+  return { DEVICES, ORDERS, CLIENTS, clientOf, sayOf, SAY_F, PRICE, REFP, refs, makeJob, nominal, build, jumper, simulate, compOf, measure, runTests, options, replace, resolder, hint, orderStars, docVoltages, activeFault, fixLink, linkFaultOf, gndPin };
 });

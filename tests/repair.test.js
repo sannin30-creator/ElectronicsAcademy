@@ -17,7 +17,9 @@ for (const o of R.ORDERS) {
   // замена каждой неисправной детали номиналом по умолчанию
   for (const f of o.faults) { const opts = R.options(dev, f.i); const nom = R.nominal(dev, f.i);
     const opt = opts.find((x) => Object.keys(x.props).every((k) => String(nom[k]) === String(x.props[k]))) || opts[0];
+    if (f.link) continue; // поломку соединения заменой детали не вылечить: её чинит R.fixLink (см. workshop3d.test.js)
     R.replace(dev, job, f.i, opt); }
+  o.faults.filter((f) => f.link).forEach((f) => R.fixLink(dev, job, f.link));
   const t2 = R.runTests(dev, job);
   ok(t2.pass, o.id + ' should pass after repair ' + JSON.stringify(t2));
   ok(job.faults.every((f) => f.fixed), o.id + ' fixed');

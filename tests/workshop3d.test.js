@@ -20,3 +20,32 @@ keys.forEach((k) => {
 });
 ok(D.list('нет такого', []) === null, 'list для неизвестного прибора');
 console.log(fails ? fails + ' ошибок' : 'workshop3d: ' + keys.length + ' приборов OK'); if (fails) process.exit(1);
+// соединения: шлейфы между платами и провода к деталям
+{
+  let f2 = 0; const ok2 = (c, m) => { if (!c) { f2++; console.log('FAIL', m); } };
+  Object.keys(DEV).forEach((k) => {
+    const L = D.links(k, DEV[k].boards), ids = new Set(L.map((l) => l.id)); const bp = D.BP[k], pids = new Set(bp.parts.filter((q) => q.id).map((q) => q.id));
+    ok2(ids.size === L.length, k + ': id соединений уникальны');
+    ok2(L.filter((l) => l.id.startsWith('lnB')).length === DEV[k].boards.length - 1, k + ': шлейф между каждой парой плат');
+    L.forEach((l) => { const okEnd = (e) => /^pcb\d$/.test(e) ? +e.slice(3) < DEV[k].boards.length : pids.has(e); ok2(okEnd(l.a) && okEnd(l.b), k + ': концы соединения ' + l.id); ok2(l.kind === 'wire' || l.kind === 'ribbon', k + ': тип ' + l.id); });
+  });
+  ok2(D.links('flash', ['Плата']).some((l) => l.b === 'bat'), 'у фонарика провод к батарейке');
+  ok2(D.links('tv', DEV.tv.boards).filter((l) => l.kind === 'ribbon').length >= 3, 'у ТВ шлейфы');
+  if (f2) process.exit(1); console.log('workshop3d links OK');
+}
+// поломки соединений: оборванный провод / шлейф лечатся только пайкой или переустановкой, а не заменой детали
+{
+  let f3 = 0; const ok3 = (c, m) => { if (!c) { f3++; console.log('FAIL', m); } };
+  const Rc = window.RepairCore || R, orders = Rc.ORDERS.filter((o) => o.faults.some((f) => f.link));
+  ok3(orders.length >= 9, 'заказов с поломкой соединения не меньше 9: ' + orders.length);
+  orders.forEach((o) => {
+    const dev = Rc.DEVICES[o.dev], L = D.links(o.dev, dev.boards);
+    o.faults.forEach((f) => { ok3(L.some((l) => l.id === f.link), o.id + ': соединение ' + f.link + ' есть в чертеже'); ok3(f.clue === 'linkw' || f.clue === 'linkr', o.id + ': clue'); const l = L.find((x) => x.id === f.link); ok3(l && ((f.clue === 'linkr') === (l.kind === 'ribbon')), o.id + ': тип соединения совпадает с поломкой'); });
+    let job = Rc.makeJob(o); ok3(!Rc.runTests(dev, job).pass, o.id + ': с поломкой тесты не проходят');
+    o.faults.forEach((f) => { const r = Rc.replace(dev, job, f.i, { props: {}, price: 10 }); ok3(!r.fixed && r.linkFault, o.id + ': замена детали не лечит соединение'); });
+    ok3(!Rc.runTests(dev, job).pass, o.id + ': после замены детали всё ещё не работает');
+    job = Rc.makeJob(o); ok3(!Rc.resolder(dev, job, o.faults[0].i).fixed, o.id + ': перепайка платы не лечит соединение');
+    ok3(Rc.fixLink(dev, job, o.faults[0].link).fixed, o.id + ': fixLink'); ok3(Rc.runTests(dev, job).pass, o.id + ': после ремонта соединения всё работает');
+  });
+  if (f3) process.exit(1); console.log('workshop3d link faults OK (' + orders.length + ')');
+}

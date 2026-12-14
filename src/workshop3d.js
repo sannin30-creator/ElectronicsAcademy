@@ -139,7 +139,7 @@
   }
 
   function create(api) {
-    const S = { api, d: null, key: '', P: {}, order: [], bp: null, dis: {}, cam: { yaw: -22, elev: 50, zoom: 0.62, px: 0, py: 30 }, sel: null, busy: false, last: null, tweens: new Set(), lastSig: {}, screws: [true, true, true, true], run: true, hint: '', site: [], tray: [330, -40], mug: [330, 120], bnd: { w: 900, d: 560 } };
+    const S = { api, d: null, key: '', P: {}, order: [], bp: null, dis: {}, cam: { yaw: -22, elev: 50, zoom: 0.62, px: 0, py: 30 }, sel: null, busy: false, last: null, tweens: new Set(), lastSig: {}, links: [], ldirty: true, screws: [true, true, true, true], run: true, hint: '', site: [], tray: [330, -40], mug: [330, 120], bnd: { w: 900, d: 560 } };
     const rootEl = node('w3-view'); rootEl.innerHTML = '<div class="w3-cam"></div><div class="w3-hud"><div class="w3-top"></div><div class="w3-chips" hidden></div><div class="w3-bar" hidden></div><div class="w3-hint"></div></div>';
     const chips = rootEl.querySelector('.w3-chips'), cam = rootEl.querySelector('.w3-cam'), bar = rootEl.querySelector('.w3-bar'), hintEl = rootEl.querySelector('.w3-hint'), topEl = rootEl.querySelector('.w3-top');
     const world = node('w3o'); cam.appendChild(world);
@@ -175,9 +175,58 @@
     function loop(now) {
       if (!S.run) return;
       S.tweens.forEach((T) => { const u = clamp((now - T.t0) / T.ms, 0, 1), e = T.fn(u); for (const k in T.to) T.p.t[k] = T.from[k] + (T.to[k] - T.from[k]) * e; setT(T.p); if (u >= 1) { S.tweens.delete(T); T.res(); } });
+      if (S.tweens.size || S.ldirty) { relink(); S.ldirty = false; }
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
+
+
+    // --- соединения (шлейфы и провода) ---
+    const LKCOL = ['#d83a2e', '#2a6ad1', '#e8b020', '#2aa84a', '#e8e8ec', '#9a3ad1'];
+    function buildLinks(d) {
+      S.links = (d.links || []).map((l, i) => {
+        const g = node('w3o'); g.style.display = 'none'; world.appendChild(g); const segs = [];
+        for (let k = 0; k < 8; k++) {
+          const w = node('w3o'), rb = l.kind === 'ribbon', col = rb ? '#e6d7a8' : LKCOL[(i + (l.id.length)) % LKCOL.length];
+          w.appendChild(box(1, rb ? 1.6 : 3.4, rb ? 13 : 3.4, { side: col, top: rb ? '#f3e8c0' : col })); w.dataset.lk = l.id; g.appendChild(w); segs.push(w);
+        }
+        return { l, g, segs };
+      });
+    }
+    function anchor(id, o) {
+      const p = S.P[id]; if (!p) return null; const t = p.t, k = t.s || 1, q = p.q || {};
+      return [t.x + (o[0]) * k, t.y + (o[1] + (q.kind === 'board' ? 4 : 0)) * k + ((q.lh) || 0), t.z + o[2] * k];
+    }
+    function seg(w, A, B, hot) {
+      const dx = B[0] - A[0], dy = B[1] - A[1], dz = B[2] - A[2], h = Math.hypot(dx, dz), L = Math.hypot(h, dy) + 0.6;
+      const th = Math.atan2(-dz, dx) / rad, ph = -Math.atan2(dy, h) / rad;
+      w.style.display = ''; w.style.transform = `translate3d(${(A[0] + B[0]) / 2}px,${-(A[1] + B[1]) / 2}px,${(A[2] + B[2]) / 2}px) rotateY(${th}deg) rotateZ(${ph}deg) scale3d(${L},1,1)`;
+      w.classList.toggle('w3hot', !!hot);
+    }
+    function relink() {
+      const d = S.d; S.links.forEach((L) => {
+        const l = L.l, show = d && d.caseOpen; L.g.style.display = show ? '' : 'none'; if (!show) return;
+        const A = anchor(l.a, l.ao), B = anchor(l.b, l.bo); if (!A || !B) return; const off = (d.links.find((x) => x.id === l.id) || {}).off, hot = L.hot, N = L.segs.length;
+        const dist = Math.hypot(B[0] - A[0], B[2] - A[2]) + Math.abs(B[1] - A[1]);
+        const pt = (u, from, to, arch) => [from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u + arch * 4 * u * (1 - u), from[2] + (to[2] - from[2]) * u];
+        if (!off) { const arch = Math.min(46, 10 + dist * 0.2); let prev = pt(0, A, B, arch); for (let i = 0; i < N; i++) { const nx = pt((i + 1) / N, A, B, arch); seg(L.segs[i], prev, nx, hot); prev = nx; } }
+        else { // оборванные концы: два коротких «хвоста» навстречу друг другу
+          const len = Math.min(34, dist * 0.3), u = (P, Q) => { const dx = Q[0] - P[0], dz = Q[2] - P[2], hh = Math.hypot(dx, dz) || 1; return [P[0] + dx / hh * len, P[1] + 8, P[2] + dz / hh * len]; };
+          const A2 = u(A, B), B2 = u(B, A), M = 3; let prev = A;
+          for (let i = 0; i < 4; i++) { if (i < M) { const nx = pt((i + 1) / M, A, A2, 14); seg(L.segs[i], prev, nx, false); prev = nx; } else L.segs[i].style.display = 'none'; }
+          prev = B; for (let i = 4; i < 8; i++) { if (i - 4 < M) { const nx = pt((i - 3) / M, B, B2, 14); seg(L.segs[i], prev, nx, false); prev = nx; } else L.segs[i].style.display = 'none'; }
+        }
+      });
+    }
+    async function doLink(id) {
+      const d = S.d, L = S.links.find((x) => x.l.id === id); if (!L || S.busy) return; const cur = d.links.find((x) => x.id === id), want = !cur.off;
+      if (cur.off && cur.kind === 'wire') { S.sel = null; renderHud(); return api.onLink(id); } // припаять: мини-игра с нагревом (repair.js)
+      if (!want && (!(d.placed || []).includes(cur.a) || !(d.placed || []).includes(cur.b))) { tip('Сначала поставь обе детали на место.'); return; }
+      S.busy = true; L.hot = true; S.ldirty = true; api.sfx && api.sfx(L.l.kind === 'ribbon' ? 'tick' : 'iron'); relink();
+      const dr = S.P.driver, A = anchor(L.l.a, L.l.ao); if (dr && A && L.l.kind !== 'ribbon') await tw(dr, { x: A[0], y: A[1] + 40, z: A[2] }, 360); else await wait(150);
+      api.sfx && api.sfx(L.l.kind === 'ribbon' ? 'snap' : 'solder'); await wait(L.l.kind === 'ribbon' ? 250 : 650); L.hot = false; S.busy = false; S.sel = null; api.onLink(id);
+      if (dr) tw(dr, { x: dr.rest.x, y: dr.rest.y, z: dr.rest.z, ry: 0 }, 400);
+    }
 
     // --- построение ---
     function piece(id, el, t, o) {
@@ -204,7 +253,7 @@
       return dis;
     }
     function buildStatic(bp) {
-      world.innerHTML = ''; cam.querySelectorAll('.w3-lb').forEach((e) => e.remove()); labels.length = 0; S.P = {}; S.tweens.clear();
+      world.innerHTML = ''; cam.querySelectorAll('.w3-lb').forEach((e) => e.remove()); labels.length = 0; S.P = {}; S.links = []; S.tweens.clear();
       const tw_ = Math.max(1500, S.bnd.w + 500), td = Math.max(1000, S.bnd.d + 420);
       const table = box(tw_, 14, td, { side: '#4a2c19', top: '#8a5a33', topBg: 'repeating-linear-gradient(90deg,rgba(0,0,0,.06) 0 3px,rgba(255,255,255,.03) 3px 9px),linear-gradient(135deg,#9a6a3e,#6e4526)' });
       world.appendChild(at(table, 0, -14, 0));
@@ -241,6 +290,7 @@
         const sg = node('w3o'); sg.appendChild(cyl(6.2, 3.4, 10, { side: '#aab0ba', top: '#d6dbe3', topHtml: '<i class="w3slot"></i>' })); sg.appendChild(at(cyl(2, 14, 6, { side: '#8a909c', top: false }), 0, -14, 0));
         piece('scr' + k, sg, { x: S.site[k][0], y: S.site[k][1], z: S.site[k][2] }, { shadow: [14, 14] });
       }
+      buildLinks(d); S.ldirty = true;
       S.key = d.key;
     }
     const tinySig = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
@@ -280,7 +330,7 @@
       api.sfx && api.sfx('snap');
       if (cp) { const dt = S.dis[cover.id] || { x: 0, z: 200, ry: 0 }; await tw(cp, { y: cp.t.y + 80 }, 420, easeOut); await Promise.all([tw(cp, { x: dt.x, z: dt.z, ry: dt.ry || 0, y: 80, s: 1 }, 650), camTo({ zoom: fitZoom(true), py: 10 }, 700)]); await tw(cp, { y: 0 }, 260); } else await camTo({ zoom: fitZoom(true), py: 10 }, 600);
       api.sfx && api.sfx('tick');
-      const movers = S.order.filter((q) => !q.base && !q.cover);
+      const movers = S.order.filter((q) => !q.base && !q.cover && !(d.placed || []).includes(q.id));
       await Promise.all(movers.map(async (q, i) => { const p = S.P[q.id], dt = S.dis[q.id]; if (!p || !dt) return; await wait(i * 150); await tw(p, { y: p.t.y + 70, s: p.t.s }, 260, easeOut); await tw(p, { x: dt.x, z: dt.z, y: p.t.y + 70, ry: dt.ry || 0, s: 1 }, 480); await tw(p, { y: 0 }, 230); }));
       S.busy = false; tip('Корпус открыт. Нажми на деталь: выбери «Осмотреть» или «Собрать».');
     }
@@ -338,13 +388,13 @@
         S.order.forEach((q) => {
           const p = S.P[q.id], tg = target(q.id, d); if (!p) return;
           const same = ['x', 'y', 'z', 'ry', 's'].every((c) => Math.abs((p.t[c] || 0) - (tg[c] || 0)) < 0.02 * (c === 's' ? 1 : 25));
-          if (same) return; if (instant) { Object.assign(p.t, tg); setT(p); } else if (prev && (d.placed || []).includes(q.id) && !(prev.placed || []).includes(q.id)) flyTo(q.id, tg); else tw(p, tg, 500);
+          if (same) return; if (instant) { Object.assign(p.t, tg); setT(p); } else if (prev && ((d.placed || []).includes(q.id) !== (prev.placed || []).includes(q.id))) flyTo(q.id, tg); else tw(p, tg, 500);
         });
         snapScrews();
       }
       if (prev && prev.mode === 'open' && mode === 'closed') camTo({ zoom: fitZoom(false), py: 20 }, 700);
       S.last = { mode, key: d.key, placed: (d.placed || []).slice(), screwsIn: d.screwsIn };
-      renderHud();
+      S.ldirty = true; renderHud();
     }
     function snapScrews() { for (let k = 0; k < 4; k++) { const sc = S.P['scr' + k]; if (!sc || S.busy) continue; const tg = screwTarget(k); if (['x', 'y', 'z'].some((q) => Math.abs(sc.t[q] - tg[q]) > 0.5)) { Object.assign(sc.t, tg); setT(sc); } } if (S.zone) S.zone.style.opacity = S.d && S.d.caseOpen && S.d.placed.length < S.d.total ? 1 : 0; }
 
@@ -353,24 +403,30 @@
     function renderHud() {
       const d = S.d; if (!d) return;
       topEl.innerHTML = '<button data-w3b="reset" title="Вернуть камеру">⟲</button><button data-w3b="top" title="Вид сверху">⬆</button><button data-w3b="zin">＋</button><button data-w3b="zout">−</button><button data-w3b="flat" title="Плоский режим 2D">2D</button>' + (!d.caseOpen && d.screwsIn > 0 ? '<button class="big" data-w3b="all">🪛 Все винты</button>' : '') + (d.caseOpen && d.placed.length >= d.total && d.screwsIn < 4 ? '<button class="big" data-w3b="allin">🪛 Вкрутить все</button>' : '');
-      const left = S.order.filter((q) => !(d.placed || []).includes(q.id)), showChips = d.caseOpen && left.length > 0 && d.placed.length < d.total;
+      const left = S.order.filter((q) => !(d.placed || []).includes(q.id)), lks = d.links || [], showChips = d.caseOpen && (left.length > 0 || lks.length > 0) && !(left.length === 0 && lks.every((l) => !l.off) && d.placed.length >= d.total);
       chips.hidden = !showChips;
-      if (showChips) chips.innerHTML = '<span>Осталось:</span>' + left.map((q) => `<button data-w3b="pick" data-id="${q.id}"${q.id === S.sel ? ' class="on"' : ''}>${q.kind === 'board' ? '▦ ' + esc(d.boards.length > 1 ? d.boards[q.k].name : 'Плата') : esc(q.t)}</button>`).join('');
+      if (showChips) chips.innerHTML = (left.length ? '<span>Осталось:</span>' + left.map((q) => `<button data-w3b="pick" data-id="${q.id}"${q.id === S.sel ? ' class="on"' : ''}>${q.kind === 'board' ? '▦ ' + esc(d.boards.length > 1 ? d.boards[q.k].name : 'Плата') : esc(q.t)}</button>`).join('') : '') + (lks.length ? '<span>Соединения:</span>' + lks.map((l) => `<button data-w3b="pick" data-id="lk:${l.id}" class="${l.off ? 'off' : 'okk'}${S.sel === 'lk:' + l.id ? ' on' : ''}">${l.off ? '✖' : '✔'} ${l.kind === 'ribbon' ? '🎞' : '〰'} ${esc(l.t.replace(/^(Шлейф|Провода): /, '').replace(/ — плата.*$/, ''))}</button>`).join('') : '');
       const sel = S.sel; bar.hidden = !sel;
-      if (sel) {
+      if (sel && sel.startsWith('lk:')) {
+        const l = (d.links || []).find((x) => x.id === sel.slice(3)); if (!l) { S.sel = null; bar.hidden = true; return; }
+        const verb = l.kind === 'ribbon' ? (l.off ? '🔌 Подключить шлейф' : '🔌 Отсоединить шлейф') : (l.off ? '🔥 Припаять провод' : '🔥 Отпаять провод');
+        bar.innerHTML = `<b>${esc(l.t)}${l.off && l.note ? '<br><small>' + esc(l.note) + '</small>' : ''}</b><button class="pri" data-w3b="linkgo">${verb}</button><button data-w3b="x">✕</button>`;
+      } else if (sel) {
         const placed = (d.placed || []).includes(sel), p = S.P[sel], q = p && p.q, canLook = q && (q.kind === 'board' || q.item);
         bar.innerHTML = `<b>${esc(q ? (q.kind === 'board' ? (d.boards.length > 1 ? 'Плата «' + d.boards[q.k].name + '»' : 'Плата') : q.t) : '')}</b>` + (canLook ? `<button data-w3b="look">🔍 Осмотреть</button>` : '') + (!placed ? `<button class="pri" data-w3b="place">⬇ Собрать</button>` : '<span>на месте</span>') + '<button data-w3b="x">✕</button>';
       }
       Object.keys(S.P).forEach((id) => { const p = S.P[id]; if (p.el) p.el.classList.toggle('w3sel', id === S.sel); });
+      S.links.forEach((L) => L.g.classList.toggle('w3sel', S.sel === 'lk:' + L.l.id));
     }
     async function onTap(target) {
       if (S.busy) return;
+      const lkEl = target.closest('[data-lk]'); if (lkEl && S.d.caseOpen) { S.sel = 'lk:' + lkEl.dataset.lk; tip('Выбрано соединение. Нажми кнопку действия внизу.'); renderHud(); return; }
       const part = target.closest('[data-part]'), pc = target.closest('[data-w3]'), id = pc && pc.dataset.w3, d = S.d;
       if (!id || id === 'driver') { if (S.sel) { S.sel = null; renderHud(); } return; }
       if (id.startsWith('scr')) {
         const k = +id.slice(3);
         if (S.screws[k] && !d.caseOpen) { api.sfx && api.sfx('tick'); await unscrew(k, false); api.onScrew(Math.max(0, d.screwsIn - 1)); return; }
-        if (!S.screws[k] && d.caseOpen && d.placed.length >= d.total && d.screwsIn < 4) { await screwIn(k, false); api.onScrew(S.d.screwsIn); } return;
+        if (!S.screws[k] && d.caseOpen && d.placed.length >= d.total && d.screwsIn < 4) { if ((d.links || []).some((l) => l.off)) { tip('Сначала подключи шлейфы и припаяй провода.'); return; } await screwIn(k, false); api.onScrew(S.d.screwsIn); } return;
       }
       if (!d.caseOpen) { tip(d.placed.length >= d.total ? 'Прибор собран. Вкрути винты отвёрткой.' : 'Корпус закрыт — сначала выкрути винты (нажми на винт).'); return; }
       if (d.placed.length >= d.total) { tip('Всё на месте — вкрути 4 винта.'); return; }
@@ -412,11 +468,12 @@
       if (a === 'zout') { S.cam.zoom = clamp(S.cam.zoom / 1.25, 0.15, 3.5); return applyCam(); }
       if (a === 'flat') return api.onFlat && api.onFlat();
       if (a === 'x') { S.sel = null; return renderHud(); }
+      if (a === 'linkgo' && S.sel && S.sel.startsWith('lk:')) return doLink(S.sel.slice(3));
       if (a === 'pick') { S.sel = b.dataset.id; tip('Выбрана деталь. Нажми «Собрать» или «Осмотреть».'); return renderHud(); }
       if (a === 'all') { if (S.busy) return; for (let k = 0; k < 4; k++) if (S.screws[k]) { await unscrew(k, true); api.onScrew(Math.max(0, S.d.screwsIn - 1)); await wait(30); } return; }
-      if (a === 'allin') { if (S.busy) return; for (let k = 0; k < 4; k++) if (!S.screws[k]) { await screwIn(k, true); api.onScrew(S.d.screwsIn); await wait(30); } return; }
-      if (a === 'look' && S.sel) { const p = S.P[S.sel], q = p && p.q; if (!q) return; const k = q.kind === 'board' ? q.k : (q.board || 0); S.sel = null; await camTo({ zoom: S.cam.zoom * 1.3 }, 360); return api.onLook(k); }
-      if (a === 'place' && S.sel) { const id = S.sel; S.sel = null; return api.onPlace(id); }
+      if (a === 'allin') { if (S.busy) return; if ((S.d.links || []).some((l) => l.off)) { tip('Сначала подключи шлейфы и припаяй провода.'); return; } for (let k = 0; k < 4; k++) if (!S.screws[k]) { await screwIn(k, true); api.onScrew(S.d.screwsIn); await wait(30); } return; }
+      if (a === 'look' && S.sel && !S.sel.startsWith('lk:')) { const p = S.P[S.sel], q = p && p.q; if (!q) return; const k = q.kind === 'board' ? q.k : (q.board || 0); S.sel = null; await camTo({ zoom: S.cam.zoom * 1.3 }, 360); return api.onLook(k); }
+      if (a === 'place' && S.sel && !S.sel.startsWith('lk:')) { const id = S.sel; S.sel = null; return api.onPlace(id); }
     });
 
     const out = {

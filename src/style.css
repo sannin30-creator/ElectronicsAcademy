@@ -690,3 +690,8 @@ body.mob .w3-hint{font-size:11px;padding:5px 10px;max-width:78%}body.mob .w3-bar
 .w3-chips span{font-size:11px;color:#d8c8b0;white-space:nowrap;flex:none}
 .w3-chips button{flex:none;padding:6px 10px;border-radius:14px;border:1px solid #6a5238;background:linear-gradient(#3a3027,#241d17);color:#f0e4d0;font-size:12px;white-space:nowrap}
 .w3-chips button.on{border-color:#ff9a3a;background:linear-gradient(#a85a1c,#7a3c10);color:#fff}
+
+.w3-chips button.off{border-color:#c85a3a;color:#ffb8a0}.w3-chips button.okk{border-color:#4a8a5a;color:#bfe8c8}
+.w3hot{filter:drop-shadow(0 0 5px #ff8a2a) brightness(1.5)}
+.rp-links{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column;gap:4px;max-width:46%;z-index:3}.rp-links b{font-size:12px;color:#d8c8b0}
+.rp-links .btn{font-size:11px;text-align:left;white-space:normal}.rp-links .btn.on{border-color:#4a8a5a}

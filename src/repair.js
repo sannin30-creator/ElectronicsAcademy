@@ -26,7 +26,7 @@
   try { use3d = localStorage.getItem('ea_rp3d') !== '0'; } catch (e) { /* не критично */ }
   let amb = { buzz: false, motor: 0, radio: false, tv: 0 };
   const ambient = (z) => { if (window.Sound) Sound.update(z || amb); };
-  let tool = 'meter', screwsIn = 4, inBoard = false, layout = {}, asmN = 0, asmP = [], looked = false, shakeZone = false;
+  let lnkOff = {}, tool = 'meter', screwsIn = 4, inBoard = false, layout = {}, asmN = 0, asmP = [], looked = false, shakeZone = false;
   const dtype = (idx) => dev.items[idx][0];
   const o0 = () => job.order;
   const refOf = (idx) => R.refs(dev)[idx];
@@ -75,7 +75,7 @@
   }
   function takeOrder(id) {
     const o = R.ORDERS.find((x) => x.id === id); if (!o) return;
-    dev = R.DEVICES[o.dev]; job = R.makeJob(o); tool = 'meter'; screwsIn = 4; inBoard = false; layout = {}; asmN = 0; asmP = []; looked = false; caseOpen = false; board = 0; mode = 'V'; blackSel = false; probe = { red: null, black: null }; first = null; reading = null; popup = null; logs = []; ang = {};
+    dev = R.DEVICES[o.dev]; job = R.makeJob(o); lnkOff = {}; tool = 'meter'; screwsIn = 4; inBoard = false; layout = {}; asmN = 0; asmP = []; looked = false; caseOpen = false; board = 0; mode = 'V'; blackSel = false; probe = { red: null, black: null }; first = null; reading = null; popup = null; logs = []; ang = {};
     msg = (R.clientOf(o)[2] === 'f' ? 'Клиентка' : 'Клиент') + ': «' + R.sayOf(o) + '»'; (dev.env || []).forEach((e) => { job.env[e.item] = { [e.prop]: e.val }; });
     view = 'bench'; simNow(); render(); sfx('ok'); startLoop();
   }
@@ -106,6 +106,30 @@
     const l = [{ id: 'bot', t: 'Нижний корпус', icon: '▭' }]; dev.boards.forEach((n, k) => l.push({ id: 'pcb' + k, t: dev.boards.length > 1 ? 'Плата «' + n + '»' : 'Плата', icon: '▦' })); l.push({ id: 'top', t: 'Верхняя крышка', icon: '▭' }, { id: 'scr', t: 'Винты ×4', icon: '🔩' }); return l;
   };
   const hasBP = () => !!(window.Workshop3DDevs && window.Workshop3DDevs.BP[devKey()]);
+  // соединения (шлейфы между платами, провода к деталям); пока целое — плату/деталь не вынуть
+  const linkList = () => (window.Workshop3DDevs && window.Workshop3DDevs.links ? window.Workshop3DDevs.links(devKey(), dev.boards) : []);
+  const linkedIds = () => { const s = new Set(); linkList().forEach((l) => { s.add(l.a); s.add(l.b); }); return [...s]; };
+  const anyOff = () => linkList().some((l) => lnkOff[l.id]);
+  const nameOf = (id) => { const q = seq().find((x) => x.id === id); return q ? q.t.toLowerCase() : id; };
+  function seedOpen() { lnkOff = {}; asmP = linkedIds(); asmN = asmP.length; }
+  const WIRE_SVG = '<svg viewBox="0 0 200 70" style="width:200px;height:70px"><rect x="8" y="30" width="22" height="14" rx="3" fill="#c8a050"/><path d="M30 37 C70 8 120 66 170 37" stroke="#d83a2e" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M170 37 L186 37" stroke="#d6dae2" stroke-width="3"/><circle cx="19" cy="37" r="5" fill="#9aa0aa"/><circle cx="190" cy="37" r="5" fill="#9aa0aa"/></svg>';
+  const noteOf = (l) => { const f = R.linkFaultOf(job, l.id); return f ? 'Осмотр: ' + f.desc + '.' : 'Осмотр: контакт в порядке.'; };
+  function toggleLink(id) {
+    if (busy) return;
+    const l = linkList().find((x) => x.id === id); if (!l) return;
+    const verb = l.kind === 'ribbon' ? ['Шлейф отсоединён', 'Шлейф подключён'] : ['Провод отпаян', 'Провод припаян'];
+    if (!lnkOff[id]) {
+      lnkOff[id] = true; sfx(l.kind === 'ribbon' ? 'snap' : 'solder');
+      [l.a, l.b].forEach((e) => { if (asmP.includes(e) && linkList().filter((x) => x.a === e || x.b === e).every((x) => lnkOff[x.id])) asmP = asmP.filter((i) => i !== e); });
+      asmN = asmP.length; setMsg(verb[0] + '. ' + noteOf(l)); return render();
+    }
+    if (!asmP.includes(l.a) || !asmP.includes(l.b)) { setMsg('Сначала поставь на место: ' + [l.a, l.b].filter((e) => !asmP.includes(e)).map(nameOf).join(', ') + '.'); sfx('beep'); return render(); }
+    const finish = () => {
+      delete lnkOff[id]; const fx = R.fixLink(dev, job, id); job.powered = false; simNow(); busy = false; probe = { red: null, black: null }; first = null; reading = null; sfx(fx.fixed ? 'ok' : (l.kind === 'ribbon' ? 'snap' : 'solder'));
+      setMsg(verb[1] + '.' + (fx.fixed ? ' ✔ Неисправность соединения устранена — включи прибор и проверь.' : '') + (anyOff() ? ' Осталось неподключённых: ' + linkList().filter((x) => lnkOff[x.id]).length + '.' : '')); render();
+    };
+    if (l.kind === 'wire') solderGame(null, 'reflow', null, finish, { title: 'Припаять провод', n: 2, label: l.t.replace(/^Провода: /, ''), svg: WIRE_SVG }); else finish();
+  }
   const tileOf = (q) => `<div class="rp-tile"><i>${q.icon || '◻'}</i></div>`;
   const defPos = (id) => {
     const f = { top: [20, 26], bot: [80, 26], pcb0: [50, 80], pcb1: [20, 80], pcb2: [80, 80] }[id]; if (f && !hasBP()) return f;
@@ -132,6 +156,7 @@
     dev.boards.forEach((n, k) => { h += card('pcb' + k, SC.pcbThumb((MASK_BY[devKey()] || ['green'])[k] || 'green', n.toUpperCase(), k), dev.boards.length > 1 ? 'Плата «' + n + '»' : 'Плата', `<button class="rp-ptb" data-act="place" data-id="pcb${k}">⬇</button><button class="rp-ptb l" data-act="look" data-k="${k}">🔍</button>`); });
     const pl = placedIds();
     h += `<div class="rp-zone${shakeZone ? ' shake' : ''}" id="rpZone"><span class="rp-zl">${asmN ? 'Собрано: ' + pl.length + '/' + (sq.length - 1) : 'Собирать здесь'}</span>${pl.map((id, i) => `<div class="rp-layer" style="left:${8 + i * 4}%;top:${14 + i * 5}%">${hasBP() && !id.startsWith('pcb') ? tileOf(sq.find((x) => x.id === id) || {}) : id === 'bot' ? SC.shellBottom(devKey()) : id === 'top' ? SC.shellTop(devKey()) : SC.pcbThumb('green', '', 1)}</div>`).join('')}</div>`;
+    const lk = linkList(); if (lk.length) h += `<div class="rp-links"><b>Соединения</b>${lk.map((l) => `<button class="btn inline${lnkOff[l.id] ? '' : ' on'}" data-act="link" data-id="${l.id}" title="${esc(l.t)}">${lnkOff[l.id] ? '✖' : '✔'} ${esc(l.t)} — ${lnkOff[l.id] ? (l.kind === 'ribbon' ? 'подключить' : 'припаять') : (l.kind === 'ribbon' ? 'отсоединить' : 'отпаять')}</button>`).join('')}</div>`;
     h += `<div class="rp-tray"><b>Лоток</b><div>${Array.from({ length: 4 - screwsIn }, () => SC.screw(18)).join('') || '<small>пусто</small>'}</div></div>`;
     return h;
   }
@@ -178,7 +203,7 @@
   function tryPlace(id) {
     if (asmP.includes(id)) return;
     asmP.push(id); asmN = asmP.length; job.opened = true; sfx('snap');
-    setMsg(asmN >= seq().length - 1 ? '👍 Всё на месте. Теперь вкрути винты.' : 'Деталь на месте. Осталось деталей: ' + (seq().length - 1 - asmN) + '.');
+    setMsg(asmN >= seq().length - 1 ? (anyOff() ? '👍 Всё на месте. Подключи шлейфы и припаяй провода, потом вкручивай винты.' : '👍 Всё на месте. Теперь вкрути винты.') : 'Деталь на месте. Осталось деталей: ' + (seq().length - 1 - asmN) + '.');
     render();
   }
   function onPointerDown(e) {
@@ -198,7 +223,8 @@
   }
   function screwClick(k) {
     const sq = seq();
-    if (!caseOpen) { if (k >= screwsIn) return; screwsIn--; sfx('screw'); if (screwsIn === 0) { caseOpen = true; asmN = 0; asmP = []; sfx('snap'); setMsg('Корпус открыт. Детали разложены на коврике. Нажми на плату, чтобы осмотреть её.'); } else setMsg('Винтов осталось: ' + screwsIn); return render(); }
+    if (!caseOpen) { if (k >= screwsIn) return; screwsIn--; sfx('screw'); if (screwsIn === 0) { caseOpen = true; seedOpen(); sfx('snap'); setMsg('Корпус открыт. Детали разложены на коврике. Нажми на плату, чтобы осмотреть её.'); } else setMsg('Винтов осталось: ' + screwsIn); return render(); }
+    if (asmN >= sq.length - 1 && k >= screwsIn && anyOff()) { setMsg('Сначала подключи шлейфы и припаяй провода — иначе прибор не заработает.'); sfx('beep'); return render(); }
     if (asmN >= sq.length - 1 && k >= screwsIn) { screwsIn++; sfx('screw'); if (screwsIn === 4) { caseOpen = false; inBoard = false; asmN = 0; asmP = []; job.opened = true; sfx('ok'); setMsg('Прибор собран. Включи и проверь, потом сдавай работу.'); } return render(); }
   }
 
@@ -223,7 +249,7 @@
       });
       return { name: n, tex: boardTex(bk), comps, ok: boardOk(bk) };
     });
-    return { dev: devKey(), key: job.order.id + ':' + devKey(), ext: exteriorSvg(), boards, screwsIn, caseOpen, placed: asmP.slice(), total: seq().length - 1, powered: !!job.powered };
+    return { dev: devKey(), key: job.order.id + ':' + devKey(), ext: exteriorSvg(), boards, screwsIn, caseOpen, placed: asmP.slice(), total: seq().length - 1, powered: !!job.powered, links: linkList().map((l) => Object.assign({}, l, { off: !!lnkOff[l.id], note: lnkOff[l.id] ? noteOf(l) : '' })) };
   }
   function attach3d() {
     const h = $('w3host'); if (!h || !job || !window.Workshop3D) return;
@@ -231,6 +257,7 @@
       sfx: (n) => sfx(n),
       onScrew: (i) => { quiet = true; try { screwClick(i); } finally { quiet = false; } },
       onPlace: (id) => tryPlace(id),
+      onLink: (id) => toggleLink(id),
       onLook: (k) => lookAt(k),
       onPart: (idx, k) => { board = k; inBoard = true; popup = idx; sfx('tick'); render(); },
       onFlat: () => { use3d = false; try { localStorage.setItem('ea_rp3d', '0'); } catch (e) { /* ok */ } render(); }
@@ -386,14 +413,14 @@
     });
   }
   // мини-игра «паяльник»: держи площадку, пока нагрев в зелёной зоне, и отпусти
-  function solderGame(idx, mode, newProps, done) {
-    busy = true; const n = pinCount(idx), phases = mode === 'replace' ? ['desolder', 'solder'] : ['reflow'];
-    const names = { desolder: '1) Выпаять старую деталь', solder: '2) Впаять новую деталь', reflow: 'Перепаять выводы' };
+  function solderGame(idx, mode, newProps, done, opt) {
+    busy = true; const n = opt ? opt.n : pinCount(idx), phases = mode === 'replace' ? ['desolder', 'solder'] : ['reflow'];
+    const names = { desolder: '1) Выпаять старую деталь', solder: '2) Впаять новую деталь', reflow: opt ? opt.title : 'Перепаять выводы' };
     let ph = 0, oks = new Array(n).fill(false), heat = 0, hold = -1, last = 0, raf2 = 0, note = '', snd = 0;
     const el = document.createElement('div'); el.id = 'rpSol'; ov.appendChild(el);
-    const cur = () => ({ ...R.nominal(dev, idx), ...(job.props[idx] || {}) });
+    const cur = () => (opt ? {} : { ...R.nominal(dev, idx), ...(job.props[idx] || {}) });
     const draw = () => {
-      el.innerHTML = `<div class="sol-card"><h3>🔥 ${names[phases[ph]]} · ${refOf(idx)}</h3><div class="sol-part">${EA.partSvg(dtype(idx), phases[ph] === 'solder' ? newProps : cur(), 'real', null)}</div><div class="sol-pads">${oks.map((v, i) => `<button class="sol-pad${v ? ' ok' : ''}${hold === i ? ' hot' : ''}" data-p="${i}">${v ? '✔' : 'вывод ' + (i + 1)}</button>`).join('')}</div><div class="sol-bar"><i class="sol-zone"></i><i class="sol-fill" id="solF" style="width:${Math.min(100, heat)}%"></i></div><p class="sol-msg">${note || 'Зажми вывод и держи паяльник: шкала должна войти в зелёную зону. Отпусти внутри зоны.'}</p><button class="btn inline" data-sol="x">Отмена</button></div>`;
+      el.innerHTML = `<div class="sol-card"><h3>🔥 ${names[phases[ph]]} · ${opt ? esc(opt.label) : refOf(idx)}</h3><div class="sol-part">${opt ? opt.svg : EA.partSvg(dtype(idx), phases[ph] === 'solder' ? newProps : cur(), 'real', null)}</div><div class="sol-pads">${oks.map((v, i) => `<button class="sol-pad${v ? ' ok' : ''}${hold === i ? ' hot' : ''}" data-p="${i}">${v ? '✔' : 'вывод ' + (i + 1)}</button>`).join('')}</div><div class="sol-bar"><i class="sol-zone"></i><i class="sol-fill" id="solF" style="width:${Math.min(100, heat)}%"></i></div><p class="sol-msg">${note || 'Зажми вывод и держи паяльник: шкала должна войти в зелёную зону. Отпусти внутри зоны.'}</p><button class="btn inline" data-sol="x">Отмена</button></div>`;
     };
     const stopLoop = () => { cancelAnimationFrame(raf2); raf2 = 0; };
     const finish = (p) => {
@@ -448,8 +475,9 @@
     if (a === 'screw') return screwClick(+t.dataset.k);
     if (a === 'place') { e.stopPropagation(); return tryPlace(t.dataset.id); }
     if (a === 'look') { e.stopPropagation(); return lookAt(+t.dataset.k); }
+    if (a === 'link') return toggleLink(t.dataset.id);
     if (a === 'toTable') { inBoard = false; return render(); }
-    if (a === 'case') { if (!caseOpen) { screwsIn = 0; caseOpen = true; asmN = 0; asmP = []; sfx('screw'); sfx('snap'); setMsg('Корпус открыт. Детали на коврике.'); } else { caseOpen = false; inBoard = false; screwsIn = 4; asmN = 0; asmP = []; sfx('screw'); setMsg('Корпус закрыт.'); } return render(); }
+    if (a === 'case') { if (!caseOpen) { screwsIn = 0; caseOpen = true; seedOpen(); sfx('screw'); sfx('snap'); setMsg('Корпус открыт. Детали на коврике.'); } else { caseOpen = false; inBoard = false; screwsIn = 4; asmN = 0; asmP = []; sfx('screw'); setMsg('Корпус закрыт.'); } return render(); }
     if (false) { caseOpen = !caseOpen; popup = null; sfx('screw'); if (caseOpen) { sfx('snap'); setMsg('Корпус открыт. Перед ремонтом лучше выключить прибор.'); } return render(); }
     if (a === 'bcheck') { job.checked = job.checked || {}; if (!job.checked[board]) { job.checked[board] = true; job.hints += 0; job.spent += 10; } sfx('beep'); const ok = boardOk(board); setMsg(ok ? '✅ Плата «' + dev.boards[board] + '» работает исправно.' : '❌ На плате «' + dev.boards[board] + '» есть неисправность.'); return render(); }
     if (a === 'board') { board = +t.dataset.k; popup = null; sfx('tick'); return render(); }

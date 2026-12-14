@@ -388,11 +388,26 @@
   };
   // ===== «Своя» мелочь: у устройств без чертежа остаётся запасной вариант =====
 
+  // ---------- соединения: шлейфы между платами и провода к деталям ----------
+  // Шлейф отсоединяют, провод отпаивают; пока соединение целое, плата/деталь не вынимается.
+  const WIRED = { spk: 'sound', spl: 'sound', spr: 'sound', woof: 'sound', tw: 'sound', buz: 'sound', mot: 'motor', m1: 'motor', m2: 'motor', mx: 'motor', my: 'motor', fn: 'motor', fan: 'motor', heat: 'motor', drv: 'motor', lcd: 'screen', panel: 'screen', las: 'screen', bat: 'power', li: 'power', cord: 'power', tr: 'power', cell: 'power', led: 'power', ldr: 'power', lamp: 'power' };
+  const RIBBON = new Set(['lcd', 'panel', 'las', 'drv']);
+  const ROLE_RE = { sound: /звук|усилит|тюнер/i, motor: /мотор|привод|охлажд|силов|нагрев|лентопрот|управл/i, screen: /экран|подсвет|панел|вход|лазер/i, power: /питан|датчик/i };
+  function links(key, boards) {
+    const bp = BP[key]; if (!bp) return []; const out = [], n = boards.length;
+    for (let k = 0; k + 1 < n; k++) out.push({ id: 'lnB' + k, a: 'pcb' + k, b: 'pcb' + (k + 1), kind: 'ribbon', t: 'Шлейф «' + boards[k] + '» — «' + boards[k + 1] + '»', ao: [0, 4, 0], bo: [0, 4, 0] });
+    bp.parts.forEach((q) => {
+      if (q.board !== undefined || !WIRED[q.id]) return; const role = WIRED[q.id]; let k = boards.findIndex((nm) => ROLE_RE[role].test(nm)); if (k < 0) k = 0;
+      const kind = RIBBON.has(q.id) ? 'ribbon' : 'wire';
+      out.push({ id: 'lnP_' + q.id, a: 'pcb' + k, b: q.id, kind, t: (kind === 'ribbon' ? 'Шлейф: ' : 'Провода: ') + q.t.toLowerCase() + (n > 1 ? ' — плата «' + boards[k] + '»' : ''), ao: [0, 4, 0], bo: [0, Math.min(40, (q.lh || 10)), 0] });
+    });
+    return out;
+  }
   // список деталей для «Как собрать обратно» (null — чертежа нет, используется общий)
   function list(key, boards) {
     const bp = BP[key]; if (!bp) return null; const out = [];
     bp.parts.forEach((q) => { if (q.board !== undefined) { if (q.board === 0) boards.forEach((n, k) => out.push({ id: 'pcb' + k, t: boards.length > 1 ? 'Плата «' + n + '»' : 'Плата', icon: '▦' })); } else if (!q.hidden) out.push({ id: q.id, t: q.t, icon: q.icon || '◻' }); });
     return out;
   }
-  root.Workshop3DDevs = { list, BP, std, P, tray, frame, plate, knob, speakerUnit, grille, blades, battery, lcd, jug, motorV, heater, reel, cassette, cdDisc, lens, SC4, spin, glowFace, radial, hl, add, G };
+  root.Workshop3DDevs = { list, links, BP, std, P, tray, frame, plate, knob, speakerUnit, grille, blades, battery, lcd, jug, motorV, heater, reel, cassette, cdDisc, lens, SC4, spin, glowFace, radial, hl, add, G };
 })(window);
