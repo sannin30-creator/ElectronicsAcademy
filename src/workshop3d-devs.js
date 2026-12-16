@@ -41,9 +41,9 @@
   function lcd(w, d, ctx, live) { const g = G(); add(g, box(w, 4, d, { side: '#1c1f18', top: '#9fb48a', topBg: 'linear-gradient(135deg,#a8bd92,#7f9470)' })); const gl = glowFace(ctx, w - 8, d - 8, `translate3d(0,${-4.6}px,0) rotateX(90deg)`, radial('#d4f0b8'), 'screen'); g.appendChild(gl); return g; }
   function jug(r, h, col, alpha, liquid) {
     const g = G(); add(g, cyl(r, 5, 18, { side: col, top: col }));
-    add(g, cyl(r, h, 18, { side: col, top: false, open: true, inner: '#cfd8df', alpha: 0, sideBg: alpha ? () => `rgba(190,215,230,${alpha})` : null })); if (liquid) add(g, cyl(r - 2, h * 0.5, 16, { side: liquid, top: liquid }), 0, 5, 0); return g;
+    add(g, cyl(r, h, 18, { side: col, top: false, open: true, inner: '#cfd8df', alpha: 0, sideBg: alpha ? () => `rgba(190,215,230,${alpha})` : null })); if (liquid) add(g, cyl(r - 2, h * 0.5, 16, { side: liquid, top: liquid, liquid: true }), 0, 5, 0); return g;
   }
-  function motorV(r, h, col) { const g = G(); add(g, cyl(r, h, 14, { side: col || '#8d96a6', top: '#6a7280' })); add(g, cyl(r * 0.6, 3, 10, { side: '#222', top: '#222' }), 0, h, 0); add(g, cyl(2, h * 0.5, 6, { side: '#d6dae2', top: '#e8ecf2' }), 0, h, 0); return g; }
+  function motorV(r, h, col) { const g = G(); add(g, cyl(r, h, 14, { side: col || '#8d96a6', top: '#6a7280' })); add(g, cyl(r * 0.6, 3, 10, { side: '#222', top: '#222' }), 0, h, 0); add(g, cyl(2, Math.min(h * 0.5, 6), 6, { side: '#d6dae2', top: '#e8ecf2' }), 0, h, 0); return g; }
   function heater(w, d, ctx) { const g = G(); add(g, box(w, 3, d, { side: '#555', top: '#666' })); const n = 6; for (let i = 0; i < n; i++) add(g, box(w - 14, 3, 4, { side: '#c8501c', top: '#e8741c' }), 0, 3, -d / 2 + 10 + i * ((d - 20) / (n - 1))); g.appendChild(glowFace(ctx, w, d, 'translate3d(0,-7px,0) rotateX(90deg)', radial('#ff7a1c'), 'lamp')); return g; }
   function reel(r) { const g = G(); add(g, cyl(r, 3, 14, { side: '#cfcfd6', top: '#e8e8ee' })); for (let i = 0; i < 3; i++) add(g, box(r * 0.8, 3.2, 3, { side: '#444', top: '#333' }), 0, 0, 0, i * 60); return g; }
   function cassette(ctx) { const g = G(); add(g, box(112, 12, 70, { side: '#d8d4c8', top: '#e6e2d6' })); add(g, box(70, 1, 24, { side: '#222', top: '#1c1c20' }), 0, 12, 14); [-24, 24].forEach((x) => add(g, spin(ctx, reel(11), 'y'), x, 12, -8)); return g; }
@@ -59,24 +59,67 @@
     parts.push({ board: 0 });
     (extras || []).forEach((e) => parts.push(e));
     parts.push({ id: 'top', t: cfg.topT || 'Крышка', icon: '▭', fp: [w, d], cover: true, asm: [0, h, 0], build: (ctx) => { const g = win ? frame(w, d, lh, lcol || col, win) : plate(w, d, lh, lcol || col, cfg.topCol); if (cfg.lid) cfg.lid(g, ctx); return g; } });
-    return { zone: [w, d], screws: SC4(w / 2 - 14, d / 2 - 14, h + lh), board: Object.assign({ asm: [0, 8, 0], bs: 0.5 }, board || {}), parts };
+    return { zone: [w, d], screws: SC4(w / 2 - 14, d / 2 - 14, h + lh), board: Object.assign({ asm: [0, 6, 0], bs: 0.5 }, board || {}), parts };
   }
   const P = (id, t, icon, fp, asm, build, ex) => Object.assign({ id, t, icon, fp, asm, build }, ex || {});
 
   const BP = {};
   // ===== Фонарик =====
   BP.flash = {
-    zone: [260, 90], screws: [[-108, 60, -11], [-32, 60, -11], [-108, 60, 11], [-32, 60, 11]], board: { asm: [8, 4, 0], bs: 0.42 },
-    parts: [
-      P('body', 'Корпус-рукоятка', '🔦', [230, 60], [-60, 0, 0], () => { const g = G(); add(g, hl(cyl(28, 230, 18, { side: '#3c4452', top: false, open: true, inner: '#1a1d24' }), 230, 28)); add(g, hl(cyl(29.5, 8, 18, { side: '#8a909c', top: false }), 8, 28), -105); add(g, hl(cyl(29.5, 8, 18, { side: '#8a909c', top: false }), 8, 28), 60); add(g, hl(cyl(2, 1, 6, { side: '#999' }), 1, 12), -172); return g; }, { base: true }),
-      P('bat', 'Батарейка', '🔋', [120, 30], [-95, 14, 0], () => { const g = G(); add(g, battery(120, 13, '#2a8a4a')); add(g, hl(cyl(5, 6, 8, { side: '#d0d4dc', top: '#d0d4dc' }), 6, 13), 62); return g; }),
-      { board: 0 },
-      P('btn', 'Кнопка', '⏺', [30, 30], [30, 56, 0], () => { const g = G(); add(g, cyl(12, 3, 14, { side: '#5a6070', top: '#5a6070' })); add(g, cyl(8, 6, 14, { side: '#d23a2e', top: '#e85a4a' }), 0, 3, 0); return g; }),
-      P('refl', 'Отражатель', '◔', [60, 90], [83, 0, 0], () => hl(cone(28, 44, 56, 18, { side: '#d8dce4', open: true, inner: '#f2efe4', top: false }), 56, 28)),
-      P('glass', 'Стекло', '◯', [20, 90], [114, 0, 0], (ctx) => { const g = G(); add(g, hl(lens(44).firstChild, 4, 28)); g.appendChild(at(glowFace(ctx, 150, 150, 'translate3d(0,-28px,0) rotateY(90deg)', radial('#fff6c8'), 'led'), 16, 0, 0)); return g; }),
-      P('head', 'Головка', '◍', [30, 100], [124, 0, 0], () => hl(cyl(48, 22, 20, { side: '#4a5262', top: false, open: true, inner: '#222' }), 22, 48)),
-      P('top', 'Крышка отсека', '▭', [110, 38], [-70, 56, 0], () => plate(110, 36, 4, '#586070', '#6a7384'), { cover: true })
-    ]
+    // Тактический светодиодный фонарь (по образцу разнесённого чертежа): хвост → корпус → головка → безель.
+    // Ось на высоте 44: головка (r=44) лежит на столе, корпус (r=30) стоит на ножках. Хвостовая крышка — «крышка» с 4 винтами.
+    zone: [440, 110], screws: [[-216, 76, -9], [-198, 76, -9], [-216, 76, 9], [-198, 76, 9]], board: { asm: [12, 25, 0], bs: 0.32 },
+    parts: (() => {
+      const A = 44, KN = 'repeating-linear-gradient(45deg,rgba(0,0,0,.42) 0 1px,transparent 1px 4px),repeating-linear-gradient(-45deg,rgba(0,0,0,.42) 0 1px,transparent 1px 4px)';
+      const hr = (g, len, y) => { const w = node('w3o'); g.style.transform = `translate3d(0,${-y}px,0) rotateZ(-90deg) translate3d(0,${len / 2}px,0)`; w.appendChild(g); return w; };
+      const HX = (r, len, col, top) => hl(cyl(r, len, 6, { side: col, top: top || col, gl: 1.4 }), len, A);
+      const ring = (r, len, col, wall, o) => hl(cyl(r, len, 18, Object.assign({ side: col, top: false, open: true, inner: '#16181c', wall: wall || 2, gl: 1.3 }, o || {})), len, A);
+      const dark = '#23262c', steel = '#aeb6c4', brass = '#c9a24a', copper = '#c8723a';
+      const tooth = (g, x, phi, R, col) => { const w = node('w3o'); w.style.transform = `translate3d(${x}px,${-A}px,0) rotateX(${-phi}deg)`; w.appendChild(at(box(7, 5, 11, { side: col, top: col, gloss: 0.8 }), 0, R, 0)); g.appendChild(w); };
+      return [
+        P('body', 'Корпус-труба', '🔦', [245, 70], [-67.5, 0, 0], () => { const g = G();
+          add(g, hl(cyl(30, 245, 20, { side: dark, top: false, open: true, inner: '#0e1012', wall: 3, gl: 1.2 }), 245, A));
+          add(g, hl(cyl(30.7, 96, 20, { side: '#1b1d22', top: false, tex: KN, gl: 0.7 }), 96, A), 8);      // накатка рукояти
+          [-117, 117].forEach((x) => { add(g, ring(31.4, 8, '#2c3037', 2)); g.lastChild.style.transform = `translate3d(${x}px,0,0)`; for (let q = 1; q <= 2; q++) add(g, hl(cyl(31.2, 1.6, 20, { side: '#14161a', top: false, gl: 0.5 }), 1.6, A), x + (x < 0 ? 5 : -5) * q + (x < 0 ? 0 : 0)); }); // резьба
+          add(g, box(20, 14, 34, { side: '#2a2e36', top: '#343a45' }), -80, 0, 0); add(g, box(20, 14, 34, { side: '#2a2e36', top: '#343a45' }), 70, 0, 0); // ножки
+          add(g, box(100, 5, 20, { side: '#2a2e36', top: '#343a45' }), -17, 17, 0);   // ложе аккумулятора
+          add(g, box(72, 6, 26, { side: '#2a2e36', top: '#343a45' }), 86, 19, 0);     // ложе платы драйвера
+          return g; }, { base: true }),
+        P('cap', 'Хвостовая крышка', '⬤', [34, 70], [-207, 0, 0], () => { const g = G();
+          add(g, hl(cyl(33, 34, 20, { side: '#1c1e23', top: false, open: true, inner: '#0e1012', wall: 5, tex: KN, gl: 0.9 }), 34, A));
+          add(g, hl(cyl(33, 4, 20, { side: '#1c1e23', top: '#26292f', gl: 1 }), 4, A), -15);        // торцевой диск
+          add(g, ring(33.6, 3, '#9aa3b0', 2), 15);                                                // стальной ободок
+          add(g, box(8, 10, 16, { side: '#8a92a0', top: '#aab2c0', gloss: 1 }), -21, 4, 0);           // ушко для шнурка
+          const hole = face(g, 6, 6, 'translate3d(-21px,-9px,8.3px)', 'radial-gradient(circle,#0a0b0d 0 62%,#d0d6e0 66%)'); hole.style.borderRadius = '50%'; hole.style.pointerEvents = 'none';
+          return g; }, { cover: true }),
+        P('boot', 'Резиновый колпачок кнопки', '⏺', [14, 36], [-231, 0, 0], () => { const g = G(); add(g, hr(cyl(16, 10, 16, { side: '#17181c', top: '#202228', gl: 0.5 }), 10, A)); add(g, hr(dome(11, 6, 16, { side: '#1d1f24', top: '#2a2d33' }), 0.1, A), -5); return g; }),
+        P('sw', 'Тактическая кнопка', '🔘', [26, 32], [-204, 0, 0], () => { const g = G(); add(g, HX(15, 20, brass, '#e0c070')); add(g, hl(cyl(9, 8, 12, { side: '#222', top: '#333', gl: 1 }), 8, A), -12); add(g, hl(cyl(11, 3, 14, { side: '#6a707c', top: '#9aa2b0', gl: 1.6 }), 3, A), 11.5); return g; }),
+        P('spring', 'Пружина', '🌀', [42, 34], [-160, 0, 0], () => { const g = G(); for (let q = 0; q < 7; q++) add(g, hl(cyl(15 - (q === 0 || q === 6 ? 2 : 0), 2.2, 12, { side: brass, top: false, gl: 1.8 }), 2.2, A), -18 + q * 6); return g; }),
+        P('spacer', 'Изолирующая прокладка', '◯', [8, 54], [-137, 0, 0], () => ring(26, 5, '#ecedf0', 4, { gl: 0.5 })),
+        P('bat', 'Аккумулятор 26650', '🔋', [110, 44], [-80, 22, 0], () => { const g = G();
+          add(g, hl(cyl(22, 110, 18, { side: '#1d62d6', top: '#cfd3dc', gl: 1.3 }), 110, 22));
+          [-46, 46].forEach((x) => add(g, hl(cyl(22.4, 3.5, 18, { side: '#0e1116', top: false, gl: 0.6 }), 3.5, 22), x));
+          add(g, hl(cyl(8, 5, 12, { side: '#d6dae2', top: '#eef1f6', gl: 1.6 }), 5, 22), 57.5);
+          [[1, 0], [-1, 180]].forEach(([k, ry]) => { const f = face(g, 74, 15, `translate3d(-2px,-22px,${k * 22.5}px) rotateY(${ry}deg)`, 'transparent', '<b class="w3cell">26650 · 5000 mAh · 3.7 V</b>'); f.style.pointerEvents = 'none'; });
+          return g; }),
+        { board: 0 },
+        P('head', 'Корпус головы', '◍', [102, 90], [106, 0, 0], () => { const g = G();
+          add(g, hl(cone(30, 44, 12, 20, { side: dark, open: true, inner: '#0e1012', top: false, wall: 3, gl: 1.2 }), 12, A), -45);
+          add(g, hl(cyl(44, 90, 22, { side: dark, top: false, open: true, inner: '#0e1012', wall: 4, gl: 1.2 }), 90, A), 6);
+          [-8, 0, 8, 16, 24].forEach((x) => add(g, hl(cyl(44, 2.4, 22, { side: '#15171b', top: false, gl: 0.5 }), 2.4, A), x + 6));   // охлаждающие рёбра
+          return g; }),
+        P('hsink', 'Радиатор', '♨', [30, 76], [82, 0, 0], () => { const g = G(); add(g, HX(18, 28, copper, '#e0905a')); for (let q = 0; q < 8; q++) add(g, hl(cyl(37, 2, 16, { side: copper, top: '#dc8f58', gl: 1.5 }), 2, A), -13 + q * 3.7); return g; }),
+        P('led', 'Светодиод на звезде', '✦', [6, 68], [99, 0, 0], (ctx) => { const g = G();
+          const st = G(); add(st, cyl(33, 3, 12, { side: '#b9c0cc', top: '#d6dce6', gl: 1.6 })); add(g, hl(st, 3, A));
+          [0, 60, 120, 180, 240, 300].forEach((a) => { const w = node('w3o'); w.style.transform = `translate3d(1.6px,${-A}px,0) rotateX(${-a}deg)`; w.appendChild(at(box(1.2, 6, 5, { side: '#caa44a', top: '#e6c262', gloss: 1.2 }), 0, 24, 0)); g.appendChild(w); });
+          add(g, box(1.4, 9, 9, { side: '#e8d870', top: '#fff2a0' }), 2.2, A - 4.5, 0).style.transform = `translate3d(2.2px,${-A + 4.5}px,0) rotateZ(90deg)`;
+          g.appendChild(at(glowFace(ctx, 40, 40, `translate3d(4px,${-A}px,0) rotateY(90deg)`, radial('#fff2a0'), 'led'), 0, 0, 0)); return g; }),
+        P('refl', 'Отражатель', '◔', [50, 80], [126, 0, 0], () => hl(cone(14, 40, 50, 22, { side: '#cdd4e0', open: true, inner: '#eef1f6', innerTex: 'radial-gradient(circle,rgba(40,48,64,.30) .8px,transparent 1.5px) 0 0/3.5px 3.5px', top: false, wall: 1.6, gl: 1.8 }), 50, A)),
+        P('oring', 'Уплотнительное кольцо', '⭕', [6, 82], [152.5, 0, 0], () => ring(41, 3, '#14161a', 3, { gl: 1.6 })),
+        P('glass', 'Линза', '◯', [6, 78], [155.5, 0, 0], (ctx) => { const g = G(); add(g, hl(lens(39).firstChild, 3, A)); g.appendChild(at(glowFace(ctx, 110, 110, `translate3d(4px,${-A}px,0) rotateY(90deg)`, radial('#fff6c8'), 'led'), 0, 0, 0)); return g; }),
+        P('bezel', 'Ударный безель', '♛', [20, 90], [166, 0, 0], () => { const g = G(); add(g, ring(44.2, 18, steel, 4, { gl: 1.8 })); for (let q = 0; q < 8; q++) tooth(g, 12.5, q * 45 + 22.5, 39.2, steel); return g; })
+      ];
+    })()
   };
 
   // ---------- ещё помощники ----------
@@ -88,28 +131,34 @@
   }
   const slits = (g, x0, x1, z0, z1, n, y) => { for (let i = 0; i < n; i++) add(g, box(x1 - x0, 0.6, 2.4, { side: '#0c0a08', top: '#0c0a08' }), (x0 + x1) / 2, y, z0 + (z1 - z0) * i / Math.max(1, n - 1)); };
   const SP = (id, t, r, asm, ex) => P(id, t, '🔊', [2 * r, 2 * r], asm, () => speakerUnit(r), ex);
-  const BATT = (id, asm, n, col) => P(id, 'Батарейки', '🔋', [n * 28 + 20, 36], asm, () => { const g = G(); for (let i = 0; i < n; i++) add(g, battery(70, 12, col || '#2a8a4a'), 0, 0, (i - (n - 1) / 2) * 28); return g; });
+  const BATT = (id, asm, n, col, r) => { r = r || 12; return P(id, 'Батарейки', '🔋', [70, n * (2 * r + 4)], asm, () => { const g = G(); for (let i = 0; i < n; i++) add(g, battery(70, r, col || '#2a8a4a'), 0, 0, (i - (n - 1) / 2) * (2 * r + 4)); return g; }); };
   const MOT = (id, t, asm, h) => P(id, t || 'Мотор', '⚙', [48, 48], asm, (ctx) => { const g = motorV(20, h || 40); add(g, spin(ctx, cyl(5, 4, 8, { side: '#bbb', top: '#ccc' }), 'y'), 0, (h || 40) + 3, 0); return g; });
   const FAN = (id, t, r, asm) => P(id, t || 'Вентилятор', '🌀', [2 * r + 10, 2 * r + 10], asm, (ctx) => { const g = G(); add(g, cyl(r + 6, 12, 20, { side: '#2c2f36', top: false, open: true, inner: '#222' })); add(g, spin(ctx, blades(r, 5, '#8fa0b8'), 'y'), 0, 6, 0); return g; });
   const SCR = (id, t, w, d, asm, ex) => P(id, t, '▭', [w, d], asm, (ctx) => lcd(w, d, ctx), ex);
 
   // ===== Пробник-прозвонка =====
   BP.tester = {
-    zone: [260, 70], screws: [[-90, 46, -9], [-20, 46, -9], [-90, 46, 9], [-20, 46, 9]], board: { asm: [-10, 4, 0], bs: 0.4 },
+    // ось на высоте 30: трубка r=30 опирается на ножки, плата и батарейки лежат на ложементах внутри
+    zone: [260, 76], screws: [[-90, 64, -9], [-20, 64, -9], [-90, 64, 9], [-20, 64, 9]], board: { asm: [-10, 14, 0], bs: 0.34 },
     parts: [
-      P('body', 'Корпус-ручка', '🖊', [200, 44], [-40, 0, 0], () => { const g = G(); add(g, hl(cyl(20, 200, 16, { side: '#d8c34a', top: false, open: true, inner: '#222' }), 200, 20)); return g; }, { base: true }),
-      P('bat', 'Батарейки', '🔋', [70, 40], [-95, 12, 0], () => { const g = G(); [-8, 8].forEach((z) => add(g, battery(70, 8, '#2a8a4a'), 0, 0, z)); return g; }),
+      P('body', 'Корпус-ручка', '🖊', [200, 60], [-40, 0, 0], () => { const g = G();
+        add(g, hl(cyl(30, 200, 16, { side: '#d8c34a', top: false, open: true, inner: '#222' }), 200, 30));
+        add(g, box(18, 8, 26, { side: '#a89830', top: '#a89830' }), -70, 0, 0); add(g, box(18, 8, 26, { side: '#a89830', top: '#a89830' }), 60, 0, 0); // ножки
+        add(g, box(80, 10, 34, { side: '#8a7c24', top: '#9a8c2c' }), -55, 12, 0);   // ложе батареек
+        add(g, box(120, 4, 36, { side: '#8a7c24', top: '#9a8c2c' }), 45, 10, 0);     // ложе платы и зуммера
+        return g; }, { base: true }),
+      P('bat', 'Батарейки', '🔋', [70, 40], [-95, 22, 0], () => { const g = G(); [-8, 8].forEach((z) => add(g, battery(70, 8, '#2a8a4a'), 0, 0, z)); return g; }),
       { board: 0 },
-      P('buz', 'Зуммер', '🔔', [34, 34], [40, 4, 0], () => { const g = cyl(11, 12, 12, { side: '#222', top: '#333' }); add(g, cyl(3, 1, 8, { side: '#111', top: '#000' }), 0, 12, 0); return g; }),
-      P('tip', 'Щуп-наконечник', '📍', [70, 30], [100, 0, 0], () => { const g = G(); add(g, hl(cone(20, 6, 40, 14, { side: '#d8c34a', open: true, inner: '#222', top: false }), 40, 20), -15); add(g, hl(cyl(2, 36, 6, { side: '#d6dae2', top: '#fff' }), 36, 20), 20); return g; }),
-      P('led', 'Лампочка-индикатор', '💡', [24, 24], [40, 40, 0], (ctx) => { const g = dome(9, 10, 12, { side: '#d83a3a', top: '#ff6a5a' }); g.appendChild(at(glowFace(ctx, 60, 60, 'translate3d(0,-14px,0) rotateX(90deg)', radial('#ff4a3a'), 'led'), 0, 0, 0)); return g; }),
+      P('buz', 'Зуммер', '🔔', [34, 34], [40, 14, 0], () => { const g = cyl(11, 12, 12, { side: '#222', top: '#333' }); add(g, cyl(3, 1, 8, { side: '#111', top: '#000' }), 0, 12, 0); return g; }),
+      P('tip', 'Щуп-наконечник', '📍', [70, 30], [100, 0, 0], () => { const g = G(); add(g, hl(cone(30, 6, 40, 14, { side: '#d8c34a', open: true, inner: '#222', top: false, wall: 2 }), 40, 30), -15); add(g, hl(cyl(2, 36, 6, { side: '#d6dae2', top: '#fff' }), 36, 30), 20); return g; }),
+      P('led', 'Лампочка-индикатор', '💡', [24, 24], [60, 57, 0], (ctx) => { const g = dome(9, 10, 12, { side: '#d83a3a', top: '#ff6a5a' }); g.appendChild(at(glowFace(ctx, 60, 60, 'translate3d(0,-14px,0) rotateX(90deg)', radial('#ff4a3a'), 'led'), 0, 0, 0)); return g; }),
       P('clip', 'Крокодил с проводом', '〰', [80, 40], [-170, 0, 30], () => { const g = G(); add(g, box(26, 8, 12, { side: '#c8302a' })); add(g, box(70, 2, 2, { side: '#222' }), 40, 3, 0); return g; }),
-      P('top', 'Крышка отсека', '▭', [100, 24], [-55, 40, 0], () => plate(100, 24, 4, '#c8b030', '#d8c34a'), { cover: true })
+      P('top', 'Крышка отсека', '▭', [100, 24], [-55, 58, 0], () => plate(100, 24, 6, '#c8b030', '#d8c34a'), { cover: true })
     ]
   };
   // ===== Настольный вентилятор =====
   BP.fan = {
-    tall: 60, zone: [190, 190], screws: [[-62, 44, -40], [62, 44, -40], [-62, 44, 40], [62, 44, 40]].map(([x, y, z]) => [x * 0.7, y, z * 0.7]), board: { asm: [0, 8, 0], bs: 0.45 },
+    tall: 60, zone: [190, 190], screws: [[-62, 44, -40], [62, 44, -40], [-62, 44, 40], [62, 44, 40]].map(([x, y, z]) => [x * 0.7, y, z * 0.7]), board: { asm: [0, 5, 0], bs: 0.45 },
     parts: [
       P('bot', 'Основание', '⬤', [170, 170], [0, 0, 0], () => round(85, 38, '#2c3c58'), { base: true }),
       { board: 0 },
@@ -124,7 +173,7 @@
   BP.fan.parts[6].build = () => { const g = G(); const ring = cyl(52, 3, 22, { side: '#9aa0aa', top: false, open: true, inner: '#666', alpha: 0 }); const w = node('w3o'); w.style.transform = 'rotateZ(90deg)'; w.appendChild(ring); g.appendChild(w); const sp = node('w3o'); sp.style.transform = 'rotateZ(90deg)'; for (let i = 0; i < 6; i++) { const b = box(104, 1.6, 1.6, { side: '#c8ccd4', top: '#dde' }); b.style.transform = `translate3d(0,-1px,0) rotateY(${i * 30}deg)`; sp.appendChild(b); } g.appendChild(sp); return g; };
   // ===== Ночник =====
   BP.night = {
-    zone: [190, 190], screws: [[-50, 44, -40], [50, 44, -40], [-50, 44, 40], [50, 44, 40]], board: { asm: [0, 8, -30], bs: 0.45, dz: 62 },
+    zone: [190, 190], screws: [[-50, 44, -40], [50, 44, -40], [-50, 44, 40], [50, 44, 40]], board: { asm: [0, 5, -30], bs: 0.45, dz: 62 },
     parts: [
       P('bot', 'Основание', '⬤', [170, 170], [0, 0, 0], () => round(85, 38, '#d8d4c8'), { base: true }),
       { board: 0 },
@@ -135,14 +184,14 @@
     ]
   };
   // ===== Блок питания 5 В =====
-  BP.supply5 = Object.assign(std({ w: 270, d: 170, h: 52, lh: 8, col: '#2a2c34', lcol: '#3a3d48', botT: 'Корпус блока', topT: 'Верхняя крышка', board: { asm: [20, 8, 0], bs: 0.5 }, lid(g) { slits(g, -100, -20, -52, 52, 8, 8); } }), {});
+  BP.supply5 = Object.assign(std({ w: 270, d: 170, h: 52, lh: 8, col: '#2a2c34', lcol: '#3a3d48', botT: 'Корпус блока', topT: 'Верхняя крышка', board: { asm: [20, 6, 0], bs: 0.5 }, lid(g) { slits(g, -100, -20, -52, 52, 8, 8); } }), {});
   BP.supply5.parts.splice(2, 0,
     P('tr', 'Трансформатор', '🧲', [100, 80], [-80, 6, 0], () => { const g = G(); add(g, box(86, 48, 70, { side: '#40454f', top: '#50555f' })); add(g, box(70, 34, 78, { side: '#c8782a', top: '#e08a38' }), 0, 6, 0); add(g, box(88, 4, 20, { side: '#8a8f99' }), 0, 48, 0); return g; }),
-    P('fu', 'Предохранитель', '⏚', [50, 24], [90, 10, -55], () => { const g = hcyl(7, 36, 10, { side: '#ddeeee', top: '#ccc' }); add(g, box(40, 1.4, 1.4, { side: '#aaa' }), 0, 7, 0); return g; }),
-    P('cord', 'Сетевой шнур с вилкой', '🔌', [120, 40], [130, 10, 40], () => { const g = G(); add(g, box(36, 22, 26, { side: '#d8d8dc', top: '#eee' })); [-6, 6].forEach((z) => add(g, box(18, 3, 2, { side: '#c8ccd4' }), 26, 8, z * 1.2)); add(g, box(70, 5, 5, { side: '#222' }), -52, 8, 0); return g; }));
+    P('fu', 'Предохранитель', '⏚', [50, 24], [90, 6, -55], () => { const g = hcyl(7, 36, 10, { side: '#ddeeee', top: '#ccc' }); add(g, box(40, 1.4, 1.4, { side: '#aaa' }), 0, 7, 0); return g; }),
+    P('cord', 'Сетевой шнур с вилкой', '🔌', [120, 40], [130, 6, 40], () => { const g = G(); add(g, box(36, 22, 26, { side: '#d8d8dc', top: '#eee' })); [-6, 6].forEach((z) => add(g, box(18, 3, 2, { side: '#c8ccd4' }), 26, 8, z * 1.2)); add(g, box(70, 5, 5, { side: '#222' }), -52, 8, 0); return g; }));
   // ===== Термовентилятор =====
   BP.thermofan = {
-    zone: [250, 190], screws: SC4(100, 66, 62), board: { asm: [-70, 8, -32], bs: 0.45, dz: 64 },
+    zone: [250, 190], screws: SC4(100, 66, 62), board: { asm: [-66, 6, -32], bs: 0.45, dz: 64 },
     parts: [
       P('bot', 'Корпус', '▭', [250, 190], [0, 0, 0], () => tray(250, 190, 52, '#c8c4b8'), { base: true }),
       { board: 0 },
@@ -153,74 +202,74 @@
   };
   // ===== Радиоприёмник =====
   BP.radio = {
-    zone: [280, 170], screws: SC4(116, 60, 62), board: { asm: [-60, 8, -35], bs: 0.5, dz: 66 },
+    zone: [280, 190], screws: SC4(116, 80, 62), board: { asm: [-60, 6, -35], bs: 0.5, dz: 66 },
     parts: [
-      P('bot', 'Корпус', '▭', [280, 170], [0, 0, 0], () => tray(280, 170, 50, '#6a4a2a'), { base: true }),
+      P('bot', 'Корпус', '▭', [280, 190], [0, 0, 0], () => tray(280, 190, 50, '#6a4a2a'), { base: true }),
       { board: 0 },
       SP('spk', 'Динамик', 46, [78, 6, 0]),
-      BATT('bat', [-8, 6, 55], 2),
-      P('top', 'Передняя панель', '▭', [280, 170], [0, 50, 0], () => { const g = holes(280, 170, 12, '#b48a50', [[78, 50]], 100); slits(g, 38, 118, -40, 40, 7, 12); return g; }, { cover: true }),
+      BATT('bat', [90, 6, 65], 2, '#2a8a4a', 9),
+      P('top', 'Передняя панель', '▭', [280, 190], [0, 50, 0], () => { const g = holes(280, 190, 12, '#b48a50', [[78, 50]], 100); slits(g, 38, 118, -40, 40, 7, 12); return g; }, { cover: true }),
       P('knob', 'Ручка настройки', '🎛', [34, 34], [-100, 62, -40], () => knob(15, 14, '#222')),
-      P('ant', 'Телескопическая антенна', '📡', [20, 130], [112, 62, 56], () => { const g = G(); add(g, cyl(3, 120, 8, { side: '#d6dae2', top: '#fff' })); add(g, cyl(5, 8, 10, { side: '#333', top: '#444' })); add(g, cyl(5, 6, 10, { side: '#d6dae2', top: '#fff' }), 0, 120, 0); return g; })
+      P('ant', 'Телескопическая антенна', '📡', [20, 130], [112, 62, 66], () => { const g = G(); add(g, cyl(3, 120, 8, { side: '#d6dae2', top: '#fff' })); add(g, cyl(5, 8, 10, { side: '#333', top: '#444' })); add(g, cyl(5, 6, 10, { side: '#d6dae2', top: '#fff' }), 0, 120, 0); return g; })
     ]
   };
   // ===== Телевизор =====
   BP.tv = {
-    zone: [320, 200], screws: SC4(144, 86, 66), board: { asm: [-80, 8, -52], bs: 0.5, dz: 54, dx: 0 },
+    zone: [320, 200], screws: SC4(144, 86, 66), board: { asm: [-80, 6, -52], bs: 0.5, dz: 54, dx: 0 },
     parts: [
       P('bot', 'Задняя часть', '▭', [320, 200], [0, 0, 0], () => tray(320, 200, 44, '#1c1c20'), { base: true }),
       { board: 0 },
       SP('spk', 'Динамик', 28, [100, 6, 50]),
-      P('panel', 'Экран (матрица)', '🖥', [290, 176], [0, 40, 0], (ctx) => { const g = G(); add(g, box(290, 6, 170, { side: '#101014', top: '#0a0a0e', topBg: 'linear-gradient(135deg,#1a2230,#0a0c12)' })); g.appendChild(at(glowFace(ctx, 280, 160, 'translate3d(0,-6.5px,0) rotateX(90deg)', 'linear-gradient(135deg,#8fd0ff,#3a6aa8 55%,#a8e0b0)', 'screen'), 0, 0, 0)); return g; }),
+      P('panel', 'Экран (матрица)', '🖥', [290, 176], [0, 38, 0], (ctx) => { const g = G(); add(g, box(290, 6, 170, { side: '#101014', top: '#0a0a0e', topBg: 'linear-gradient(135deg,#1a2230,#0a0c12)' })); g.appendChild(at(glowFace(ctx, 280, 160, 'translate3d(0,-6.5px,0) rotateX(90deg)', 'linear-gradient(135deg,#8fd0ff,#3a6aa8 55%,#a8e0b0)', 'screen'), 0, 0, 0)); return g; }),
       P('top', 'Рамка экрана', '▢', [320, 200], [0, 44, 0], () => frame(320, 200, 22, '#16161a', [276, 158]), { cover: true }),
       P('stand', 'Подставка', '⊥', [130, 50], [0, 0, 125], () => { const g = G(); add(g, box(130, 4, 50, { side: '#2a2a30', top: '#3a3a42' })); add(g, box(24, 30, 14, { side: '#2a2a30' }), 0, 4, -14); return g; })
     ]
   };
   // ===== Кассетный плеер =====
   BP.cassette = {
-    zone: [230, 160], screws: SC4(92, 56, 56), board: { asm: [-60, 8, 0], bs: 0.5 },
+    zone: [230, 160], screws: SC4(92, 56, 56), board: { asm: [-57, 6, 0], bs: 0.45 },
     parts: [
       P('bot', 'Корпус', '▭', [230, 160], [0, 0, 0], () => tray(230, 160, 40, '#6a6f78'), { base: true }),
       { board: 0 },
-      MOT('mot', 'Мотор лентопротяжки', [-10, 6, -50], 36),
+      MOT('mot', 'Мотор лентопротяжки', [-55, 6, -50], 26),
       P('cas', 'Кассета', '📼', [112, 70], [50, 6, -4], (ctx) => cassette(ctx)),
-      SP('spk', 'Динамик', 24, [70, 6, 56]),
+      SP('spk', 'Динамик', 20, [70, 6, 51]),
       P('top', 'Верхняя крышка с окошком', '▭', [230, 160], [0, 40, 0], () => holes(230, 160, 16, '#8a8f99', [[50, 62]], 84), { cover: true })
     ]
   };
   // ===== Магнитофон =====
   BP.tape = {
-    zone: [350, 200], screws: SC4(152, 80, 66), board: { asm: [-110, 8, -40], bs: 0.5, dz: 72 },
+    zone: [350, 200], screws: SC4(152, 80, 66), board: { asm: [-47, 6, -62], bs: 0.42, dx: 94 },
     parts: [
       P('bot', 'Корпус', '▭', [350, 200], [0, 0, 0], () => tray(350, 200, 50, '#3a2a1a'), { base: true }),
       { board: 0 },
-      SP('spl', 'Динамик левый', 44, [-100, 6, 0]), SP('spr', 'Динамик правый', 44, [110, 6, 0]),
-      MOT('mot', 'Мотор', [-10, 6, -60], 36),
-      P('cas', 'Кассета', '📼', [112, 70], [5, 6, 20], (ctx) => cassette(ctx)),
-      P('top', 'Верхняя панель', '▭', [350, 200], [0, 50, 0], () => { const g = holes(350, 200, 16, '#5a4630', [[-100, 48], [5, 62], [110, 48]], 110); return g; }, { cover: true }),
+      SP('spl', 'Динамик левый', 36, [-128, 6, 0]), SP('spr', 'Динамик правый', 36, [128, 6, 0]),
+      MOT('mot', 'Мотор', [-68, 6, 10], 30),
+      P('cas', 'Кассета', '📼', [112, 70], [12, 6, 10], (ctx) => cassette(ctx)),
+      P('top', 'Верхняя панель', '▭', [350, 200], [0, 50, 0], () => { const g = holes(350, 200, 16, '#5a4630', [[-128, 40], [12, 62], [128, 40]], 110); return g; }, { cover: true }),
       P('knob', 'Регулятор громкости', '🎛', [34, 34], [0, 66, -70], () => knob(14, 12, '#d8c8a0'))
     ]
   };
   // ===== CD-плеер =====
   BP.cd = {
-    zone: [300, 250], screws: SC4(128, 106, 56), board: { asm: [-100, 8, -80], bs: 0.45, dz: 52 },
+    zone: [300, 250], screws: SC4(128, 106, 56), board: { asm: [-92, 6, -80], bs: 0.45, dz: 52 },
     parts: [
       P('bot', 'Корпус', '▭', [300, 250], [0, 0, 0], () => tray(300, 250, 40, '#c8ccd4'), { base: true }),
       { board: 0 },
       MOT('mot', 'Шпиндельный мотор', [40, 6, 0], 22),
       P('las', 'Лазерная головка', '🔴', [50, 30], [100, 6, -20], (ctx) => { const g = G(); add(g, box(26, 10, 36, { side: '#2a2d34', top: '#3a3d46' })); add(g, cyl(5, 4, 10, { side: '#c82a2a', top: '#ff5a4a' }), 0, 10, 0); return g; }),
-      P('disc', 'Компакт-диск', '💿', [124, 124], [40, 30, 0], (ctx) => cdDisc(ctx)),
+      P('disc', 'Компакт-диск', '💿', [124, 124], [40, 36, 0], (ctx) => cdDisc(ctx)),
       P('top', 'Верхняя крышка', '▭', [300, 250], [0, 40, 0], () => holes(300, 250, 16, '#aab0ba', [[40, 66]], 136), { cover: true })
     ]
   };
   // ===== Тетрис =====
   BP.tetris = {
-    zone: [190, 290], screws: SC4(74, 116, 44), board: { asm: [0, 8, 70], bs: 0.5, dz: -56 },
+    zone: [190, 290], screws: SC4(74, 116, 44), board: { asm: [0, 6, 56], bs: 0.5, dz: -56 },
     parts: [
       P('bot', 'Корпус', '▭', [190, 290], [0, 0, 0], () => tray(190, 290, 34, '#c8c0a0'), { base: true }),
       { board: 0 },
-      SP('spk', 'Динамик', 20, [50, 6, 110]),
-      BATT('bat', [-50, 6, 108], 2, '#c8a000'),
+      SP('spk', 'Динамик', 18, [50, 6, 117]),
+      BATT('bat', [-50, 6, 111], 2, '#c8a000'),
       SCR('lcd', 'ЖК-экран', 120, 96, [0, 28, -76]),
       P('keys', 'Кнопки управления', '🎮', [120, 60], [0, 28, 10], () => { const g = G(); [[-34, 0], [34, 0], [0, -22], [0, 22]].forEach(([x, z]) => add(g, cyl(10, 6, 12, { side: '#3a4a8a', top: '#4a5ca8' }), x, 0, z)); return g; }),
       P('top', 'Верхняя панель', '▭', [190, 290], [0, 34, 0], () => holes(190, 290, 10, '#d8d0b0', [[0, 62]], 108), { cover: true })
@@ -228,7 +277,7 @@
   };
   // ===== Джойстик =====
   BP.joystick = {
-    zone: [240, 190], screws: SC4(96, 70, 52), board: { asm: [-50, 8, 0], bs: 0.5 },
+    zone: [240, 190], screws: SC4(96, 70, 52), board: { asm: [-50, 6, 0], bs: 0.5 },
     parts: [
       P('bot', 'Корпус', '▭', [240, 190], [0, 0, 0], () => tray(240, 190, 42, '#2a2a30'), { base: true }),
       { board: 0 },
@@ -241,7 +290,7 @@
   };
   // ===== Блендер =====
   BP.blender = {
-    tall: 90, zone: [190, 190], screws: SC4(66, 66, 78), board: { asm: [0, 8, -36], bs: 0.5, dz: 70 },
+    tall: 90, zone: [190, 190], screws: SC4(66, 66, 78), board: { asm: [0, 6, -58], bs: 0.5, dz: 116 },
     parts: [
       P('bot', 'Основание', '▭', [190, 190], [0, 0, 0], () => tray(190, 190, 70, '#d8d4c8'), { base: true }),
       { board: 0 },
@@ -255,7 +304,7 @@
   };
   // ===== Принтер =====
   BP.printer = {
-    zone: [320, 230], screws: SC4(142, 96, 66), board: { asm: [-100, 8, -70], bs: 0.45, dz: 52 },
+    zone: [320, 230], screws: SC4(142, 96, 66), board: { asm: [-100, 6, -70], bs: 0.45, dz: 52 },
     parts: [
       P('bot', 'Корпус', '▭', [320, 230], [0, 0, 0], () => tray(320, 230, 50, '#d8d4c8'), { base: true }),
       { board: 0 },
@@ -268,25 +317,25 @@
   };
   // ===== Монитор =====
   BP.monitor = {
-    zone: [310, 190], screws: SC4(138, 80, 56), board: { asm: [-90, 8, -45], bs: 0.5, dz: 48 },
+    zone: [310, 190], screws: SC4(138, 80, 56), board: { asm: [-90, 6, -60], bs: 0.5, dz: 56 },
     parts: [
       P('bot', 'Задняя часть', '▭', [310, 190], [0, 0, 0], () => tray(310, 190, 30, '#1a1a1e'), { base: true }),
       { board: 0 },
       P('panel', 'Матрица монитора', '🖥', [286, 168], [0, 26, 0], (ctx) => { const g = G(); add(g, box(286, 5, 166, { side: '#0c0c10', top: '#0a0a0e' })); g.appendChild(at(glowFace(ctx, 276, 156, 'translate3d(0,-5.5px,0) rotateX(90deg)', 'linear-gradient(135deg,#5a9cff,#22407a 50%,#7ad0a0)', 'screen'), 0, 0, 0)); return g; }),
       P('top', 'Рамка монитора', '▢', [310, 190], [0, 30, 0], () => frame(310, 190, 14, '#101014', [270, 150]), { cover: true }),
-      P('neck', 'Ножка', '▮', [40, 60], [0, 0, 130], () => { const g = G(); add(g, box(60, 5, 70, { side: '#222', top: '#333' })); add(g, box(26, 52, 14, { side: '#222' }), 0, 5, -30); return g; })
+      P('neck', 'Ножка', '▮', [40, 60], [0, 0, 132], () => { const g = G(); add(g, box(60, 5, 70, { side: '#222', top: '#333' })); add(g, box(26, 52, 14, { side: '#222' }), 0, 5, -30); return g; })
     ]
   };
   // ===== Наушники =====
   BP.headphones = {
-    zone: [260, 100], screws: [[-84, 41, -2], [-56, 41, -2], [-70, 41, 14], [-70, 41, -18]], board: { asm: [-70, 6, 0], bs: 0.36 },
+    zone: [260, 100], screws: [[-84, 41, -2], [-56, 41, -2], [-70, 41, 14], [-70, 41, -18]], board: { asm: [-70, 5, 0], bs: 0.3 },
     parts: [
       P('cupL', 'Левая чашка', '🎧', [100, 100], [-70, 0, 0], () => round(46, 36, '#2a2a30'), { base: true }),
       { board: 0 },
-      SP('spl', 'Динамик левый', 34, [-70, 12, 0]),
+      SP('spl', 'Динамик левый', 34, [-70, 15, 0]),
       P('top', 'Заглушка чашки', '▭', [100, 100], [-70, 36, 0], () => roundLid(46, 5, '#3a3a44'), { cover: true }),
       P('cupR', 'Правая чашка', '🎧', [100, 100], [70, 0, 0], () => round(46, 36, '#2a2a30')),
-      SP('spr', 'Динамик правый', 34, [70, 6, 0]),
+      SP('spr', 'Динамик правый', 34, [70, 5, 0]),
       P('band', 'Оголовье', '⌒', [160, 100], [0, 36, 0], () => { const g = G(); const n = 16; for (let i = 0; i <= n; i++) { const a = Math.PI * i / n, x = -Math.cos(a) * 70, y = Math.sin(a) * 84, th = Math.atan2(Math.cos(a) * 84, Math.sin(a) * 70) * 180 / Math.PI; add(g, box(20, 5, 16, { side: '#4a4a54', top: '#5a5a66' }), x, y, 0, 0, -th); } return g; }),
       P('pad', 'Амбушюры', '◯', [100, 100], [-70, 41, 0], () => { const g = G(); add(g, cyl(44, 4, 20, { side: '#8a6a50', top: false, open: true, inner: '#5a4030', alpha: 0 })); return g; }, { hidden: true })
     ]
@@ -294,7 +343,7 @@
   BP.headphones.parts = BP.headphones.parts.filter((q) => q.id !== 'pad');
   // ===== Миксер =====
   BP.mixer = {
-    zone: [240, 130], screws: SC4(98, 36, 52), board: { asm: [-40, 8, -20], bs: 0.5, dz: 46 },
+    zone: [240, 130], screws: SC4(98, 36, 52), board: { asm: [-40, 6, -30], bs: 0.5, dz: 56 },
     parts: [
       P('bot', 'Корпус', '▭', [240, 130], [0, 0, 0], () => tray(240, 130, 46, '#d8d4c8'), { base: true }),
       { board: 0 },
@@ -305,10 +354,10 @@
       P('bt2', 'Венчик правый', '🥄', [40, 90], [70, -34, 26], (ctx) => { const g = G(); const b = G(); add(b, cyl(1.6, 70, 6, { side: '#d6dae2', top: '#eee' }), 0, 0, 0); for (let i = 0; i < 3; i++) add(b, cyl(13, 1.4, 14, { side: '#d6dae2', top: false, open: true, inner: '#aaa', alpha: 0 }), 0, i * 9 + 4, 0); g.appendChild(spin(ctx, b, 'y')); return g; })
     ]
   };
-  BP.mixer.parts.forEach((q) => { if (q.id === 'bt1' || q.id === 'bt2') q.asm[1] = 46 - 34 + 6; });
+  BP.mixer.parts.forEach((q) => { if (q.id === 'bt1' || q.id === 'bt2') q.asm[1] = 52; });
   // ===== Электрочайник =====
   BP.kettle = {
-    tall: 70, zone: [190, 190], screws: [[-50, 42, -40], [50, 42, -40], [-50, 42, 40], [50, 42, 40]], board: { asm: [0, 8, -30], bs: 0.45, dz: 62 },
+    tall: 70, zone: [190, 190], screws: [[-50, 42, -40], [50, 42, -40], [-50, 42, 40], [50, 42, 40]], board: { asm: [0, 5, -30], bs: 0.45, dz: 62 },
     parts: [
       P('bot', 'Подставка', '⬤', [170, 170], [0, 0, 0], () => round(85, 36, '#222428'), { base: true }),
       { board: 0 },
@@ -322,20 +371,20 @@
   };
   // ===== Кухонные весы =====
   BP.scales = {
-    zone: [260, 190], screws: SC4(108, 78, 36), board: { asm: [-50, 8, 24], bs: 0.5 },
+    zone: [260, 190], screws: SC4(108, 78, 36), board: { asm: [-60, 6, 24], bs: 0.5 },
     parts: [
       P('bot', 'Корпус', '▭', [260, 190], [0, 0, 0], () => tray(260, 190, 26, '#e8e4d8'), { base: true }),
       { board: 0 },
-      P('cell', 'Датчик веса (тензодатчик)', '⚖', [120, 30], [40, 6, 0], () => { const g = G(); add(g, box(110, 14, 26, { side: '#c8ccd4', top: '#dde' })); add(g, box(20, 1, 12, { side: '#d83030', top: '#e04040' }), 0, 14, 0); return g; }),
-      BATT('bat', [60, 6, -60], 2, '#c8a000'),
-      SCR('lcd', 'Дисплей', 110, 46, [-50, 28, -62]),
+      P('cell', 'Датчик веса (тензодатчик)', '⚖', [120, 30], [50, 6, 0], () => { const g = G(); add(g, box(110, 14, 26, { side: '#c8ccd4', top: '#dde' })); add(g, box(20, 1, 12, { side: '#d83030', top: '#e04040' }), 0, 14, 0); return g; }),
+      BATT('bat', [60, 6, -60], 2, '#c8a000', 9),
+      SCR('lcd', 'Дисплей', 110, 46, [-50, 28, 0]),
       P('top', 'Верхняя панель', '▭', [260, 190], [0, 26, 0], () => holes(260, 190, 10, '#d8d4c8', [[-50, 58]], 56), { cover: true }),
       P('plat', 'Платформа', '▭', [230, 150], [0, 36, 10], () => plate(230, 150, 6, '#9a9fa8', '#b8bdc8'))
     ]
   };
   // ===== Будильник =====
   BP.clock = {
-    zone: [210, 210], screws: SC4(84, 84, 56), board: { asm: [0, 8, -44], bs: 0.5, dz: 58 },
+    zone: [210, 210], screws: SC4(84, 84, 56), board: { asm: [0, 6, -44], bs: 0.5, dz: 58 },
     parts: [
       P('bot', 'Корпус', '▭', [210, 210], [0, 0, 0], () => tray(210, 210, 46, '#c8302a'), { base: true }),
       { board: 0 },
@@ -349,19 +398,19 @@
   };
   // ===== Аудиоколонка =====
   BP.speaker = {
-    zone: [300, 200], screws: SC4(128, 78, 70), board: { asm: [-60, 8, -44], bs: 0.5, dz: 60 },
+    zone: [340, 230], screws: SC4(148, 93, 70), board: { asm: [14, 6, -50], bs: 0.5, dz: 60 },
     parts: [
-      P('bot', 'Корпус', '▭', [300, 200], [0, 0, 0], () => tray(300, 200, 60, '#1c1c20'), { base: true }),
+      P('bot', 'Корпус', '▭', [340, 230], [0, 0, 0], () => tray(340, 230, 60, '#1c1c20'), { base: true }),
       { board: 0 },
-      SP('woof', 'Широкополосный динамик', 56, [-70, 6, 0]), SP('tw', 'Высокочастотный динамик', 28, [90, 6, 0]),
-      P('li', 'Li-Ion аккумулятор', '🔋', [90, 40], [30, 6, 70], () => box(80, 14, 30, { side: '#3a5a9a', top: '#4a6ab0' })),
-      P('top', 'Передняя панель', '▭', [300, 200], [0, 60, 0], () => { const g = holes(300, 200, 10, '#2a2a30', [[-70, 60], [90, 32]], 124); return g; }, { cover: true }),
-      P('ring', 'Светящееся кольцо', '◯', [150, 150], [90, 70, 0], (ctx) => { const g = cyl(30, 2, 20, { side: '#5a3a8a', top: false, open: true, inner: '#333', alpha: 0 }); g.appendChild(at(glowFace(ctx, 90, 90, 'translate3d(0,-3px,0) rotateX(90deg)', radial('#9a6aff'), 'led'), 0, 0, 0)); return g; })
+      SP('woof', 'Широкополосный динамик', 56, [-100, 6, 0]), SP('tw', 'Высокочастотный динамик', 28, [100, 6, 0]),
+      P('li', 'Li-Ion аккумулятор', '🔋', [90, 40], [105, 6, 75], () => box(80, 14, 30, { side: '#3a5a9a', top: '#4a6ab0' })),
+      P('top', 'Передняя панель', '▭', [340, 230], [0, 60, 0], () => { const g = holes(340, 230, 10, '#2a2a30', [[-100, 60], [100, 32]], 124); return g; }, { cover: true }),
+      P('ring', 'Светящееся кольцо', '◯', [150, 150], [100, 70, 0], (ctx) => { const g = cyl(30, 2, 20, { side: '#5a3a8a', top: false, open: true, inner: '#333', alpha: 0 }); g.appendChild(at(glowFace(ctx, 90, 90, 'translate3d(0,-3px,0) rotateX(90deg)', radial('#9a6aff'), 'led'), 0, 0, 0)); return g; })
     ]
   };
   // ===== Игровая приставка =====
   BP.console = {
-    zone: [300, 240], screws: SC4(126, 100, 62), board: { asm: [-90, 8, -80], bs: 0.45, dz: 52 },
+    zone: [300, 240], screws: SC4(126, 100, 62), board: { asm: [-90, 6, -80], bs: 0.45, dz: 52 },
     parts: [
       P('bot', 'Корпус', '▭', [300, 240], [0, 0, 0], () => tray(300, 240, 46, '#e8e8ec'), { base: true }),
       { board: 0 },
@@ -373,7 +422,7 @@
   };
   // ===== 3D-принтер =====
   BP.printer3d = {
-    tall: 150, zone: [300, 270], screws: SC4(128, 118, 52), board: { asm: [-90, 8, -80], bs: 0.45, dz: 52 },
+    tall: 150, zone: [300, 270], screws: SC4(128, 118, 52), board: { asm: [-90, 6, -80], bs: 0.45, dz: 52 },
     parts: [
       P('bot', 'Основание', '▭', [300, 270], [0, 0, 0], () => tray(300, 270, 40, '#2a2d34'), { base: true }),
       { board: 0 },
@@ -383,14 +432,14 @@
       P('bed', 'Нагревательный стол', '▦', [190, 190], [0, 52, 0], (ctx) => { const g = G(); add(g, box(180, 6, 180, { side: '#c8302a', top: '#8a2a24' })); add(g, box(170, 2, 170, { side: '#3a3e48', top: '#2a2e38' }), 0, 6, 0); g.appendChild(at(glowFace(ctx, 170, 170, 'translate3d(0,-8.5px,0) rotateX(90deg)', radial('#ff6a2a'), 'lamp'), 0, 0, 0)); return g; }),
       P('rl', 'Левая стойка', '▮', [20, 20], [-150, 52, -110], () => { const g = G(); add(g, box(16, 220, 16, { side: '#3a3e48', top: '#4a4e5a' })); return g; }),
       P('rr', 'Правая стойка', '▮', [20, 20], [150, 52, -110], () => { const g = G(); add(g, box(16, 220, 16, { side: '#3a3e48', top: '#4a4e5a' })); return g; }),
-      P('gan', 'Портал с экструдером', '🖨', [330, 60], [0, 200, -110], (ctx) => { const g = G(); add(g, box(300, 14, 18, { side: '#3a3e48', top: '#4a4e5a' })); add(g, box(46, 40, 34, { side: '#2a4a8a', top: '#3a5aa8' }), 20, -26, 14); add(g, cone(10, 2, 14, 10, { side: '#d8a020', top: '#e8b030' }), 20, -40, 14); return g; })
+      P('gan', 'Портал с экструдером', '🖨', [330, 60], [0, 200, -110], (ctx) => { const g = G(); add(g, box(284, 14, 18, { side: '#3a3e48', top: '#4a4e5a' })); add(g, box(46, 40, 34, { side: '#2a4a8a', top: '#3a5aa8' }), 20, -26, 14); add(g, cone(10, 2, 14, 10, { side: '#d8a020', top: '#e8b030' }), 20, -40, 14); return g; })
     ]
   };
   // ===== «Своя» мелочь: у устройств без чертежа остаётся запасной вариант =====
 
   // ---------- соединения: шлейфы между платами и провода к деталям ----------
   // Шлейф отсоединяют, провод отпаивают; пока соединение целое, плата/деталь не вынимается.
-  const WIRED = { spk: 'sound', spl: 'sound', spr: 'sound', woof: 'sound', tw: 'sound', buz: 'sound', mot: 'motor', m1: 'motor', m2: 'motor', mx: 'motor', my: 'motor', fn: 'motor', fan: 'motor', heat: 'motor', drv: 'motor', lcd: 'screen', panel: 'screen', las: 'screen', bat: 'power', li: 'power', cord: 'power', tr: 'power', cell: 'power', led: 'power', ldr: 'power', lamp: 'power' };
+  const WIRED = { spk: 'sound', spl: 'sound', spr: 'sound', woof: 'sound', tw: 'sound', buz: 'sound', mot: 'motor', m1: 'motor', m2: 'motor', mx: 'motor', my: 'motor', fn: 'motor', fan: 'motor', heat: 'motor', drv: 'motor', lcd: 'screen', panel: 'screen', las: 'screen', bat: 'power', li: 'power', sw: 'power', cord: 'power', tr: 'power', cell: 'power', led: 'power', ldr: 'power', lamp: 'power' };
   const RIBBON = new Set(['lcd', 'panel', 'las', 'drv']);
   const ROLE_RE = { sound: /звук|усилит|тюнер/i, motor: /мотор|привод|охлажд|силов|нагрев|лентопрот|управл/i, screen: /экран|подсвет|панел|вход|лазер/i, power: /питан|датчик/i };
   function links(key, boards) {

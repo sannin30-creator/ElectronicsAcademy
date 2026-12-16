@@ -9,8 +9,8 @@
   let quiet = false;
   const sfx = (n) => { if (quiet && n === 'screw') return; if (window.Sound) Sound.sfx(n); };
   const SK = 'ea_repair_v1';
-  let st = { coins: 50, done: {}, stats: { jobs: 0, burnt: 0 } };
-  try { const s = JSON.parse(localStorage.getItem(SK)); if (s && typeof s === 'object') st = { coins: s.coins === undefined ? 50 : s.coins, done: s.done || {}, stats: Object.assign({ jobs: 0, burnt: 0 }, s.stats) }; } catch (e) { /* первый запуск */ }
+  let st = { coins: 50, done: {}, stats: { jobs: 0, burnt: 0 }, stock: Object.assign({}, R.STARTER) };
+  try { const s = JSON.parse(localStorage.getItem(SK)); if (s && typeof s === 'object') st = { coins: s.coins === undefined ? 50 : s.coins, done: s.done || {}, stats: Object.assign({ jobs: 0, burnt: 0 }, s.stats), stock: s.stock && typeof s.stock === 'object' ? s.stock : Object.assign({}, R.STARTER) }; } catch (e) { /* первый запуск */ }
   const save = () => { try { localStorage.setItem(SK, JSON.stringify(st)); } catch (e) { /* не критично */ } };
   const doneCount = () => Object.keys(st.done).length;
   const TIER_NEED = { 1: 0, 2: 2, 3: 5, 4: 9, 5: 14 };
@@ -36,16 +36,16 @@
   // ---------- каркас ----------
   function build() {
     ov = document.createElement('div'); ov.id = 'rp'; ov.hidden = true;
-    ov.innerHTML = '<div class="rp-box"><div class="rp-head"><h2>🔧 Мастерская</h2><span class="rp-chip" id="rpCoins"></span><span class="rp-chip" id="rpRank"></span><span class="rp-sp"></span><button class="btn inline" id="rpBack" hidden>← К заказам</button><button class="btn inline" id="rpClose">✕ Закрыть</button></div><div class="rp-body" id="rpBody"></div></div>';
+    ov.innerHTML = '<div class="rp-box"><div class="rp-head"><h2>🔧 Мастерская</h2><span class="rp-chip" id="rpCoins"></span><span class="rp-chip" id="rpRank"></span><span class="rp-sp"></span><button class="btn inline rp-shopbtn" id="rpShopBtn">🛒 Запчасти <i id="rpStockN"></i></button><button class="btn inline" id="rpBack" hidden>← К заказам</button><button class="btn inline" id="rpClose">✕ Закрыть</button></div><div class="rp-body" id="rpBody"></div></div>';
     document.body.appendChild(ov); body = $('rpBody');
-    $('rpClose').onclick = close; $('rpBack').onclick = () => { if (busy) return; stop(); view = 'orders'; job = null; render(); };
+    $('rpShopBtn').onclick = () => { if (!busy) openShop(); }; $('rpClose').onclick = close; $('rpBack').onclick = () => { if (busy) return; stop(); view = 'orders'; job = null; render(); };
     ov.addEventListener('click', onClick); ov.addEventListener('pointerdown', onPointerDown); ov.addEventListener('input', onInput);
   }
   function open() { if (!ov) build(); ov.hidden = false; document.body.classList.add('rp-open'); view = job ? 'bench' : 'orders'; render(); sfx('tick'); }
   function close() { if (!ov) return; ov.hidden = true; document.body.classList.remove('rp-open'); stop(); save(); }
   function head() {
     $('rpCoins').textContent = money(st.coins); $('rpRank').textContent = '⭐ ' + rankName() + ' · заказов: ' + doneCount() + '/' + R.ORDERS.length;
-    $('rpBack').hidden = view !== 'bench';
+    $('rpBack').hidden = view !== 'bench'; const sn = stockTotal(); $('rpStockN').textContent = sn ? '(' + sn + ')' : '';
   }
 
   // ---------- список заказов ----------
@@ -61,6 +61,29 @@
       h += '</div>';
     });
     return h;
+  }
+
+
+  // ---------- магазин запчастей и склад ----------
+  let shopOpen = false, shopCat = 'Резисторы';
+  const stockOf = (key) => (st.stock && st.stock[key]) || 0;
+  const stockTotal = () => Object.keys(st.stock || {}).reduce((a, k) => a + (st.stock[k] || 0), 0);
+  function buyPart(key, n) {
+    const it = R.catalog().find((x) => x.key === key); if (!it) return false; n = n || 1;
+    if (st.coins < it.price * n) { sfx('bad'); return false; }
+    st.coins -= it.price * n; st.stock[key] = stockOf(key) + n; st.stats.bought = (st.stats.bought || 0) + n; save(); sfx('coin'); return true;
+  }
+  function openShop() { shopOpen = true; renderShop(); sfx('tick'); }
+  function closeShop() { shopOpen = false; const el = ov.querySelector('#rpShopBox'); if (el) el.remove(); head(); if (view === 'bench') render(); }
+  function renderShop(note) {
+    let el = ov.querySelector('#rpShopBox'); if (!el) { el = document.createElement('div'); el.id = 'rpShopBox'; ov.appendChild(el); }
+    const cats = R.CATS.concat(['🎒 Мой склад']), items = shopCat === '🎒 Мой склад' ? R.catalog().filter((x) => stockOf(x.key) > 0) : R.catalog().filter((x) => x.cat === shopCat);
+    let h = `<div class="shop-card"><div class="shop-head"><h3>🛒 Радиорынок «Транзистор»</h3><span class="rp-chip">${money(st.coins)}</span><span class="rp-sp"></span><button class="btn inline" data-act="shopx">✕ Закрыть</button></div>`;
+    h += `<div class="shop-sign">Запчасти покупаются заранее и лежат на складе. Нужной детали нет — нечем чинить. Гонорар за заказ идёт на закупку.</div>`;
+    h += `<div class="shop-tabs">${cats.map((c) => `<button class="${c === shopCat ? 'on' : ''}" data-act="shopcat" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
+    h += `<div class="shop-grid">` + (items.length ? items.map((x) => { const n = stockOf(x.key), can = st.coins >= x.price; return `<div class="shop-item${n ? ' have' : ''}"><span class="shop-img">${EA.partSvg(x.type, x.props, 'real', null)}</span><b>${esc(x.label)}</b><small>${money(x.price)}${n ? ' · на складе: <u>' + n + '</u>' : ''}</small><div class="shop-btns"><button class="btn inline" data-act="buy" data-k="${esc(x.key)}" data-n="1"${can ? '' : ' disabled'}>Купить</button><button class="btn inline" data-act="buy" data-k="${esc(x.key)}" data-n="5"${st.coins >= x.price * 5 ? '' : ' disabled'}>×5 · ${money(x.price * 5)}</button></div></div>`; }).join('') : '<p class="rp-small">Склад пуст. Купи нужные детали на вкладках выше.</p>') + '</div>';
+    h += `<div class="shop-note">${note ? esc(note) : 'Подсказка: резисторы, светодиоды и батареи нужны чаще всего. Перед вскрытием прибора подумай, что понадобится.'}</div></div>`;
+    el.innerHTML = h; head();
   }
 
   // ---------- стол ----------
@@ -156,7 +179,7 @@
     dev.boards.forEach((n, k) => { h += card('pcb' + k, SC.pcbThumb((MASK_BY[devKey()] || ['green'])[k] || 'green', n.toUpperCase(), k), dev.boards.length > 1 ? 'Плата «' + n + '»' : 'Плата', `<button class="rp-ptb" data-act="place" data-id="pcb${k}">⬇</button><button class="rp-ptb l" data-act="look" data-k="${k}">🔍</button>`); });
     const pl = placedIds();
     h += `<div class="rp-zone${shakeZone ? ' shake' : ''}" id="rpZone"><span class="rp-zl">${asmN ? 'Собрано: ' + pl.length + '/' + (sq.length - 1) : 'Собирать здесь'}</span>${pl.map((id, i) => `<div class="rp-layer" style="left:${8 + i * 4}%;top:${14 + i * 5}%">${hasBP() && !id.startsWith('pcb') ? tileOf(sq.find((x) => x.id === id) || {}) : id === 'bot' ? SC.shellBottom(devKey()) : id === 'top' ? SC.shellTop(devKey()) : SC.pcbThumb('green', '', 1)}</div>`).join('')}</div>`;
-    const lk = linkList(); if (lk.length) h += `<div class="rp-links"><b>Соединения</b>${lk.map((l) => `<button class="btn inline${lnkOff[l.id] ? '' : ' on'}" data-act="link" data-id="${l.id}" title="${esc(l.t)}">${lnkOff[l.id] ? '✖' : '✔'} ${esc(l.t)} — ${lnkOff[l.id] ? (l.kind === 'ribbon' ? 'подключить' : 'припаять') : (l.kind === 'ribbon' ? 'отсоединить' : 'отпаять')}</button>`).join('')}</div>`;
+    const lk = linkList(); if (lk.length) h += `<div class="rp-links"><b>Платы</b>${dev.boards.map((n, k) => `<button class="btn inline" data-act="look" data-k="${k}">🔍 Осмотреть плату «${esc(n)}»</button>`).join('')}<b>Соединения</b>${lk.map((l) => `<button class="btn inline${lnkOff[l.id] ? '' : ' on'}" data-act="link" data-id="${l.id}" title="${esc(l.t)}">${lnkOff[l.id] ? '✖' : '✔'} ${esc(l.t)} — ${lnkOff[l.id] ? (l.kind === 'ribbon' ? 'подключить' : 'припаять') : (l.kind === 'ribbon' ? 'отсоединить' : 'отпаять')}</button>`).join('')}</div>`;
     h += `<div class="rp-tray"><b>Лоток</b><div>${Array.from({ length: 4 - screwsIn }, () => SC.screw(18)).join('') || '<small>пусто</small>'}</div></div>`;
     return h;
   }
@@ -249,7 +272,7 @@
       });
       return { name: n, tex: boardTex(bk), comps, ok: boardOk(bk) };
     });
-    return { dev: devKey(), key: job.order.id + ':' + devKey(), ext: exteriorSvg(), boards, screwsIn, caseOpen, placed: asmP.slice(), total: seq().length - 1, powered: !!job.powered, links: linkList().map((l) => Object.assign({}, l, { off: !!lnkOff[l.id], note: lnkOff[l.id] ? noteOf(l) : '' })) };
+    return { dev: devKey(), name: dev.name || '', key: job.order.id + ':' + devKey(), ext: exteriorSvg(), boards, screwsIn, caseOpen, placed: asmP.slice(), total: seq().length - 1, powered: !!job.powered, stockN: stockTotal(), links: linkList().map((l) => Object.assign({}, l, { off: !!lnkOff[l.id], note: lnkOff[l.id] ? noteOf(l) : '' })) };
   }
   function attach3d() {
     const h = $('w3host'); if (!h || !job || !window.Workshop3D) return;
@@ -258,6 +281,7 @@
       onScrew: (i) => { quiet = true; try { screwClick(i); } finally { quiet = false; } },
       onPlace: (id) => tryPlace(id),
       onLink: (id) => toggleLink(id),
+      onShop: () => { if (!busy) openShop(); },
       onLook: (k) => lookAt(k),
       onPart: (idx, k) => { board = k; inBoard = true; popup = idx; sfx('tick'); render(); },
       onFlat: () => { use3d = false; try { localStorage.setItem('ea_rp3d', '0'); } catch (e) { /* ok */ } render(); }
@@ -333,8 +357,8 @@
     const val = cur.value !== undefined ? ' · номинал ' + cur.value : '';
     let h = `<div class="rp-pop"><div class="rp-pophead"><b>${refOf(idx)}</b> · ${esc(window.Solver.TYPES[dtype(idx)].name)}${val}<button class="btn inline" data-act="popx">✕</button></div>`;
     h += `<div class="rp-svg">${EA.partSvg(dtype(idx), cur, 'real', R.compOf(dev, job, idx, res))}</div>`;
-    h += `<p>${f ? esc(clues[f.clue] || clues.none) : esc(clues.none)}</p><button class="btn inline" data-act="resold" data-i="${idx}">🔥 Перепаять выводы (бесплатно)</button><button class="btn inline" data-act="jump" data-i="${idx}">🧵 Поставить перемычку</button><button class="btn inline" data-act="info" data-i="${idx}">📖 Что это за деталь?</button><p class="rp-small">Ящик с запчастями — выбери деталь и впаяй её:</p><div class="rp-opts rp-drawer">`;
-    R.options(dev, idx).forEach((o, k) => { const pr = { ...R.nominal(dev, idx), ...o.props }; h += `<button class="rp-pcard" data-act="repl" data-i="${idx}" data-k="${k}"><span class="rp-pimg">${EA.partSvg(dtype(idx), pr, 'real', null)}</span><b>${esc(o.label)}</b><small>${money(o.price)}</small></button>`; });
+    h += `<p>${f ? esc(clues[f.clue] || clues.none) : esc(clues.none)}</p><button class="btn inline" data-act="resold" data-i="${idx}">🔥 Перепаять выводы (бесплатно)</button><button class="btn inline" data-act="jump" data-i="${idx}">🧵 Поставить перемычку</button><button class="btn inline" data-act="info" data-i="${idx}">📖 Что это за деталь?</button><p class="rp-small">Склад запчастей — выбери деталь и впаяй её (нет в наличии — купи сразу или зайди в 🛒 магазин):</p><div class="rp-opts rp-drawer">`;
+    R.options(dev, idx).forEach((o, k) => { const pr = { ...R.nominal(dev, idx), ...o.props }, key = R.partKey(dev, idx, o), n = stockOf(key); h += `<button class="rp-pcard${n ? '' : ' nostock'}" data-act="${n ? 'repl' : 'buyrepl'}" data-i="${idx}" data-k="${k}"><span class="rp-pimg">${EA.partSvg(dtype(idx), pr, 'real', null)}</span><b>${esc(o.label)}</b><small>${n ? 'на складе: ' + n : 'нет · купить ' + money(o.price)}</small></button>`; });
     return h + '</div></div>';
   }
 
@@ -397,9 +421,11 @@
   function replacePart(idx, k) {
     if (busy) return; const opt = R.options(dev, idx)[k]; if (!opt) return;
     popup = null;
+    const pkey = R.partKey(dev, idx, opt); if (stockOf(pkey) < 1) { setMsg('Такой детали нет на складе. Купи её в магазине.'); sfx('bad'); return render(); }
     solderGame(idx, 'replace', { ...R.nominal(dev, idx), ...opt.props }, () => {
       const wasPow = job.powered; job.powered = false;
-      const r = R.replace(dev, job, idx, opt); simNow();
+      st.stock[pkey] = Math.max(0, stockOf(pkey) - 1); save();
+      const r = R.replace(dev, job, idx, { ...opt, price: 0 }); simNow();
       busy = false; probe = { red: null, black: null }; first = null; reading = null;
       setMsg(r.fixed ? '🔧 Деталь ' + refOf(idx) + ' заменена. Включи прибор и проверь.' : '⚠ ' + refOf(idx) + ' была исправна — запчасть потрачена зря.');
       sfx(r.fixed ? 'ok' : 'bad'); if (wasPow) logs.push('Прибор отключён на время ремонта'); render();
@@ -462,11 +488,16 @@
     save(); sfx('win'); sfx('coin'); if (window.FX) { FX.confetti(); FX.float('+' + earn + ' 🪙', innerWidth / 2, innerHeight / 3); }
     if (window.Game && Game.refresh) { try { Game.refresh(true); } catch (e) { /* не критично */ } }
     view = 'done'; stop(); head();
-    body.innerHTML = `<div class="rp-win"><div class="rp-bigicon">${dev.icon}</div><h2>Прибор починен!</h2><p class="rp-stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p><p>${R.clientOf(job.order)[2] === 'f' ? 'Клиентка довольна' : 'Клиент доволен'}. Заработано: <b>${money(earn)}</b></p><div class="rp-sub">Гонорар ${money(job.order.pay)} − запчасти ${money(job.spent)}${job.wasted ? ' − штраф за лишние замены ' + money(job.wasted * 5) : ''}${job.hints ? ' − подсказки ' + money(job.hints * 15) : ''}${stars === 3 ? ' + премия 🪙 20' : ''}${cb ? ' + за чистую плату 🪙 10' : ''}</div><h3>Что было не так</h3><ul class="rp-why">${job.faults.map((f) => `<li><b>${refOf(f.i)}</b>: ${esc(f.desc)}</li>`).join('')}</ul><button class="btn primary" data-act="orders">К заказам</button></div>`;
+    body.innerHTML = `<div class="rp-win"><div class="rp-bigicon">${dev.icon}</div><h2>Прибор починен!</h2><p class="rp-stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p><p>${R.clientOf(job.order)[2] === 'f' ? 'Клиентка довольна' : 'Клиент доволен'}. Заработано: <b>${money(earn)}</b></p><div class="rp-sub">Гонорар ${money(job.order.pay)} − расходы ${money(job.spent)}${job.wasted ? ' − штраф за лишние замены ' + money(job.wasted * 5) : ''}${job.hints ? ' − подсказки ' + money(job.hints * 15) : ''}${stars === 3 ? ' + премия 🪙 20' : ''}${cb ? ' + за чистую плату 🪙 10' : ''}</div><h3>Что было не так</h3><ul class="rp-why">${job.faults.map((f) => `<li><b>${refOf(f.i)}</b>: ${esc(f.desc)}</li>`).join('')}</ul><button class="btn primary" data-act="orders">К заказам</button></div>`;
   }
   function onClick(e) {
     const t = e.target.closest('[data-act]'); if (!t || busy && t.dataset.act !== 'x') return;
     const a = t.dataset.act;
+    if (a === 'shop') return openShop();
+    if (a === 'shopx') return closeShop();
+    if (a === 'shopcat') { shopCat = t.dataset.c; return renderShop(); }
+    if (a === 'buy') { const k = t.dataset.k, n = +t.dataset.n || 1, it = R.catalog().find((x) => x.key === k); const ok = buyPart(k, n); return renderShop(ok ? 'Куплено: ' + it.label + ' ×' + n + '. Деталь на складе.' : 'Не хватает монет на ' + (it ? it.label : 'деталь') + '.'); }
+    if (a === 'buyrepl') { const idx = +t.dataset.i, k = +t.dataset.k, o = R.options(dev, idx)[k]; if (!o) return; if (!buyPart(R.partKey(dev, idx, o), 1)) { setMsg('Не хватает монет. Нужно ' + money(o.price) + '. Закончи заказ или проверь магазин.'); return render(); } head(); return replacePart(idx, k); }
     if (a === 'take') return takeOrder(t.dataset.id);
     if (a === 'orders') { view = 'orders'; job = null; return render(); }
     if (!job) return;

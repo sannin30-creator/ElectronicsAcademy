@@ -490,6 +490,38 @@
     if (type === 'motor') return [...new Set([nom.value, 5, 6, 9, 12])].map((v) => ({ label: 'Мотор ' + v + ' В', props: { value: v }, price: v === nom.value ? price : 55 }));
     return [{ label: 'Новая деталь (такая же)', props: {}, price }];
   }
+  // ---------- склад и магазин запчастей ----------
+  const TYPE_NAME = { resistor: 'Резистор', led: 'Светодиод', battery: 'Батарея', zener: 'Стабилитрон', motor: 'Мотор', lamp: 'Лампа', pot: 'Потенциометр', diode: 'Диод 1N4007', npn: 'Транзистор NPN', buzzer: 'Зуммер / динамик', switch: 'Выключатель', ldr: 'Фоторезистор', ntc: 'Термистор NTC', voltmeter: 'Вольтметр', opamp: 'Операционный усилитель' };
+  const CAT_OF = { resistor: 'Резисторы', led: 'Светодиоды', battery: 'Батареи и лампы', lamp: 'Батареи и лампы', zener: 'Полупроводники', diode: 'Полупроводники', npn: 'Полупроводники', opamp: 'Полупроводники', motor: 'Моторы и звук', buzzer: 'Моторы и звук' };
+  const CATS = ['Резисторы', 'Светодиоды', 'Батареи и лампы', 'Полупроводники', 'Моторы и звук', 'Прочее'];
+  // ключ запчасти на складе: тип + то, что отличает номинал
+  function specKey(type, p) {
+    p = p || {};
+    if (['resistor', 'battery', 'zener', 'motor', 'lamp', 'pot'].includes(type)) return type + ':' + p.value;
+    if (type === 'led') return 'led:' + p.color;
+    return type;
+  }
+  const partKey = (dev, idx, opt) => specKey(dev.items[idx][0], { ...nominal(dev, idx), ...(opt && opt.props) });
+  function specLabel(type, p) {
+    const v = p.value, name = TYPE_NAME[type] || type;
+    if (type === 'resistor') return 'Резистор ' + (v >= 1000 ? String(v / 1000).replace('.', ',') + ' кОм' : v + ' Ом');
+    if (type === 'led') return 'Светодиод ' + (LED_NAMES[p.color] || p.color);
+    if (['battery', 'zener', 'motor', 'lamp'].includes(type)) return name + ' ' + String(v).replace('.', ',') + ' В';
+    if (type === 'pot') return name + ' ' + (v >= 1000 ? v / 1000 + ' кОм' : v + ' Ом');
+    return name;
+  }
+  // весь ассортимент магазина = всё, что может понадобиться в заказах
+  let _cat = null;
+  function catalog() {
+    if (_cat) return _cat; const m = {};
+    Object.keys(DEVICES).forEach((k) => { const d = DEVICES[k]; d.items.forEach((it, idx) => { options(d, idx).forEach((o) => {
+      const props = { ...nominal(d, idx), ...o.props }, key = specKey(it[0], props); if (m[key]) return;
+      m[key] = { key, type: it[0], props, label: specLabel(it[0], props), price: o.price, cat: CAT_OF[it[0]] || 'Прочее' };
+    }); }); });
+    _cat = Object.values(m).sort((a, b) => CATS.indexOf(a.cat) - CATS.indexOf(b.cat) || a.type.localeCompare(b.type) || (Number(a.props.value) || 0) - (Number(b.props.value) || 0));
+    return _cat;
+  }
+  const STARTER = { 'resistor:330': 2, 'resistor:470': 2, 'resistor:1000': 2, 'resistor:10000': 1, 'led:red': 1, 'led:green': 1, 'diode': 1, 'buzzer': 1, 'switch': 1, 'battery:9': 1 };
   // замена детали: чинит неисправность, но «чужой» номинал даёт новые проблемы
   function replace(dev, job, idx, opt) {
     const f = activeFault(job, idx), nom = nominal(dev, idx);
@@ -552,5 +584,5 @@
   };
   const clientOf = (o) => CLIENTS[ORDERS.indexOf(o) % CLIENTS.length];
   const sayOf = (o) => (clientOf(o)[2] === 'f' && SAY_F[o.id]) || o.say;
-  return { DEVICES, ORDERS, CLIENTS, clientOf, sayOf, SAY_F, PRICE, REFP, refs, makeJob, nominal, build, jumper, simulate, compOf, measure, runTests, options, replace, resolder, hint, orderStars, docVoltages, activeFault, fixLink, linkFaultOf, gndPin };
+  return { DEVICES, ORDERS, CLIENTS, clientOf, sayOf, SAY_F, PRICE, REFP, refs, makeJob, nominal, build, jumper, simulate, compOf, measure, runTests, options, replace, resolder, hint, orderStars, docVoltages, activeFault, fixLink, linkFaultOf, specKey, partKey, catalog, specLabel, STARTER, CATS, TYPE_NAME, gndPin };
 });

@@ -45,6 +45,16 @@ for (const o of R.ORDERS.filter((x) => x.faults.every((f) => f.clue === 'cold'))
   console.log('repair: женские реплики OK');
 }
 
+// склад и магазин запчастей
+{
+  const cat = R.catalog(), keys = new Set(cat.map((c) => c.key));
+  ok(cat.length >= 40 && keys.size === cat.length, 'каталог: ' + cat.length + ' позиций, ключи уникальны');
+  Object.keys(R.STARTER).forEach((k) => ok(keys.has(k), 'стартовый набор: ' + k + ' есть в каталоге'));
+  for (const o of R.ORDERS) { const dev = R.DEVICES[o.dev]; for (const f of o.faults) R.options(dev, f.i).forEach((opt) => ok(keys.has(R.partKey(dev, f.i, opt)), o.id + ': запчасть ' + R.partKey(dev, f.i, opt) + ' продаётся')); }
+  cat.forEach((c) => { ok(c.price > 0 && c.label && R.CATS.includes(c.cat), 'позиция каталога ' + c.key); });
+  ok(R.partKey(R.DEVICES.flash, 0, { props: {} }) === R.specKey(R.DEVICES.flash.items[0][0], R.nominal(R.DEVICES.flash, 0)), 'partKey без изменений = номинал');
+  const dv = R.DEVICES.flash, ri = dv.items.findIndex((it) => it[0] === 'resistor'); if (ri >= 0) ok(R.partKey(dv, ri, { props: { value: 470 } }) === 'resistor:470', 'partKey резистора 470');
+}
 console.log(fails ? fails + ' repair failures' : 'repair: ' + R.ORDERS.length + ' orders OK');
 process.exit(fails ? 1 : 0);
 

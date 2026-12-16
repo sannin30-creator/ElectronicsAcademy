@@ -49,3 +49,16 @@ console.log(fails ? fails + ' ошибок' : 'workshop3d: ' + keys.length + ' �
   });
   if (f3) process.exit(1); console.log('workshop3d link faults OK (' + orders.length + ')');
 }
+
+// ---- геометрия: платы стоят на полу и не налезают друг на друга
+{
+  if (D && D.BP) {
+    let f4 = 0; const ok4 = (c, m) => { if (!c) { console.error('FAIL ' + m); f4++; } };
+    Object.keys(D.BP).forEach((k) => {
+      const b = D.BP[k].board || {}, a = b.asm || [0, 6, 0], bs = b.bs || 1;
+      ok4(a[1] >= 5, k + ': плата не ниже пола корпуса (y>=5)');
+      if (b.dz || b.dx) ok4((b.dz && Math.abs(b.dz) >= 106 * bs) || (b.dx && Math.abs(b.dx) >= 216 * bs), k + ': соседние платы не пересекаются (dz/dx >= размер платы)');
+    });
+    if (f4) process.exit(1); console.log('workshop3d geometry OK');
+  }
+}
