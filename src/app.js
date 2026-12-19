@@ -36,7 +36,7 @@ function sanitize(d) {
   const items = [];
   for (const it of d.items) {
     if (!it || !TYPES[it.type] || !Number.isFinite(+it.id)) return null;
-    const o = { id: +it.id, type: it.type, x: Math.max(70, Math.min(830, +it.x || 450)), y: Math.max(60, Math.min(450, +it.y || 200)), flip: !!it.flip, ref: String(it.ref || '').slice(0, 12) };
+    const o = { id: +it.id, type: it.type, x: Math.max(70, Math.min(830, +it.x || 450)), y: Math.max(60, Math.min(450, +it.y || 200)), flip: !!it.flip, rot: (((Math.round(+it.rot) || 0) % 4) + 4) % 4, ref: String(it.ref || '').slice(0, 12) };
     if (['battery', 'resistor', 'lamp', 'pot', 'zener', 'capacitor', 'inductor', 'gen', 'opamp', 'gate', 'dff', 'motor', 'relay'].includes(it.type)) o.value = Math.max(0.01, Math.min(1e7, +it.value || TYPES[it.type].defaults.value));
     if (it.type === 'battery') o.rint = Math.max(0.01, Math.min(1000, Number.isFinite(+it.rint) && it.rint !== null ? +it.rint : 0.2));
     if (it.type === 'pot') o.pos = Math.max(0, Math.min(1, Number.isFinite(+it.pos) ? +it.pos : 0.5));
@@ -78,19 +78,35 @@ const SEG_PATHS = ['M-10-26H10', 'M13-23V-3', 'M13 3V23', 'M-10 26H10', 'M-13 3V
 const BAR_CELL = (k) => ({ y: 41 - k * 11, hex: k >= 7 ? '#ff4d5e' : k >= 5 ? '#ffd166' : '#4bd49a' });
 const MIRRORED = ['npn', 'nmos', 'opamp', 'timer555', 'gate', 'dff', 'relay', 'seg7', 'bar'];
 const hiddenPin = (it, i) => it.type === 'gate' && it.kind === 'not' && i === 1; // у вентиля НЕ один вход
+const ROTDIR = { '-1': 0, 0: 1, 1: 2, 2: -1 }; // поворот на 90° по часовой: влево→вверх→вправо→вниз→влево
 function pinPos(it, i) {
   const L = LAYOUT[it.type];
+  let x, y, dir;
   if (L) {
-    let [dx, dy, dir] = L[i];
+    let [dx, dy, d] = L[i];
     if (it.type === 'gate' && it.kind === 'not' && i === 0) dy = 0;
     if (it.flip) {
-      if (it.type === 'pot' && i < 2) { dx = -dx; dir = -dir; }
-      else if (MIRRORED.includes(it.type)) { dx = -dx; if (dir === -1 || dir === 1) dir = -dir; }
+      if (it.type === 'pot' && i < 2) { dx = -dx; d = -d; }
+      else if (MIRRORED.includes(it.type)) { dx = -dx; if (d === -1 || d === 1) d = -d; }
     }
-    return { x: it.x + dx, y: it.y + dy, dir };
+    x = dx; y = dy; dir = d;
+  } else {
+    const side = (it.flip ? 1 - i : i) === 0 ? -1 : 1;
+    x = side * 50; y = 0; dir = side;
   }
-  const side = (it.flip ? 1 - i : i) === 0 ? -1 : 1;
-  return { x: it.x + side * 50, y: it.y, dir: side };
+  for (let k = (it.rot | 0) & 3; k > 0; k--) { const t = x; x = -y; y = t; dir = ROTDIR[dir]; }
+  return { x: it.x + x, y: it.y + y, dir };
+}
+// поворот изображения детали: группа rotate() + тексты внутри остаются прямыми
+function rotWrap(it, inner) {
+  const k = (it.rot | 0) & 3;
+  if (!k) return inner;
+  const a = 90 * k;
+  const fixed = inner.replace(/<text\b([^>]*)>/g, (m, at) => {
+    const mx = /\bx="(-?[\d.]+)"/.exec(at), my = /\by="(-?[\d.]+)"/.exec(at);
+    return `<text transform="rotate(${-a}${mx || my ? ` ${mx ? mx[1] : 0} ${my ? my[1] : 0}` : ''})"${at}>`;
+  });
+  return `<g transform="rotate(${a})">${fixed}</g>`;
 }
 function wirePts(w) {
   const a = item(w.a), b = item(w.b);
@@ -235,7 +251,7 @@ function newRef(type) {
   return pre + (Math.max(0, ...nums) + 1);
 }
 function makeItem(type, x, y, props = {}) {
-  const it = { id: state.nextId++, type, x, y, flip: false, ref: newRef(type), ...TYPES[type].defaults, ...props };
+  const it = { id: state.nextId++, type, x, y, flip: false, rot: 0, ref: newRef(type), ...TYPES[type].defaults, ...props };
   if (type === 'switch') it.on = !!props.on;
   state.items.push(it);
   return it;
@@ -551,6 +567,11 @@ function fillItemProps(box, it, ctx) {
     b.onclick = () => { ctx.before(); it.flip = !it.flip; ctx.after(); };
     box.appendChild(b);
   }
+  {
+    const b = document.createElement('button'); b.className = 'btn'; b.textContent = '⟳ Повернуть (R)';
+    b.onclick = () => { ctx.before(); it.rot = (((it.rot | 0) + 1) & 3); ctx.after(); };
+    box.appendChild(b);
+  }
 }
 
 // ---------- рисование ----------
@@ -783,15 +804,17 @@ function draw() {
     const c = viewComp(it), sel = ui.sel && ui.sel.kind === 'item' && ui.sel.id === it.id;
     const top = ['ground', 'pot', 'npn', 'nmos'].includes(it.type) ? it.y - 52 : it.y - 36;
     const bot = it.type === 'npn' || it.type === 'nmos' ? 50 : 44;
+    const sideLab = ((it.rot | 0) & 1) && !LAYOUT[it.type]; // повёрнутая вертикально двухвыводная деталь: подписи сбоку
+    const lx = sideLab ? it.x + 30 : it.x, la = sideLab ? 'start' : 'middle', topY = sideLab ? it.y - 4 : top, botY = sideLab ? it.y + 10 : it.y + bot;
     if (real) {
       const flipped = it.flip && it.type !== 'ground';
       const body = Real.symbol(it, c);
-      o += `<g transform="translate(${it.x} ${it.y})">${sel ? '<rect x="-44" y="-34" width="88" height="68" rx="10" fill="#ffb454" fill-opacity=".12" stroke="#2b8fd0" stroke-width="2" stroke-dasharray="5 4"/>' : ''}${flipped ? `<g transform="scale(-1,1)">${body}</g>` : body}</g>`;
-      o += `<text x="${it.x}" y="${top}" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700" stroke="#0b2f17" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${esc(it.ref)}</text>`;
+      o += `<g transform="translate(${it.x} ${it.y})">${sel ? '<rect x="-44" y="-34" width="88" height="68" rx="10" fill="#ffb454" fill-opacity=".12" stroke="#2b8fd0" stroke-width="2" stroke-dasharray="5 4"/>' : ''}${rotWrap(it, flipped ? `<g transform="scale(-1,1)">${body}</g>` : body)}</g>`;
+      o += `<text x="${lx}" y="${topY}" text-anchor="${la}" fill="#ffffff" font-size="12" font-weight="700" stroke="#0b2f17" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${esc(it.ref)}</text>`;
       const infoR = it.type === 'resistor' || it.type === 'switch' || it.type === 'battery' || it.type === 'voltmeter' || it.type === 'capacitor' || it.type === 'opamp' ? '' : itemInfo(it, c);
-      if (infoR) o += `<text x="${it.x}" y="${it.y + bot + (it.type === 'switch' ? 10 : 0)}" text-anchor="middle" fill="#eaf6ee" font-size="11" stroke="#0b2f17" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${esc(infoR)}</text>`;
-      if (it.type === 'resistor') o += `<text x="${it.x}" y="${it.y + 26}" text-anchor="middle" fill="#eaf6ee" font-size="11" stroke="#0b2f17" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${esc(S.fmtR(it.value))}</text>`;
-      if (report.flowing && it.type !== 'ground' && Math.abs(c.i) > S.FLOW_A && it.type !== 'switch' && it.type !== 'voltmeter') o += `<text x="${it.x}" y="${it.y + bot + 13 + (it.type === 'switch' ? 10 : 0)}" text-anchor="middle" fill="#caffd9" font-size="10" font-weight="600" stroke="#0b2f17" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${S.fmtV(c.v)} · ${S.fmtA(Math.abs(c.i))}</text>`;
+      if (infoR) o += `<text x="${lx}" y="${botY + (it.type === 'switch' ? 10 : 0)}" text-anchor="${la}" fill="#eaf6ee" font-size="11" stroke="#0b2f17" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${esc(infoR)}</text>`;
+      if (it.type === 'resistor') o += `<text x="${lx}" y="${sideLab ? botY : it.y + 26}" text-anchor="${la}" fill="#eaf6ee" font-size="11" stroke="#0b2f17" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${esc(S.fmtR(it.value))}</text>`;
+      if (report.flowing && it.type !== 'ground' && Math.abs(c.i) > S.FLOW_A && it.type !== 'switch' && it.type !== 'voltmeter') o += `<text x="${lx}" y="${botY + 13 + (it.type === 'switch' ? 10 : 0)}" text-anchor="${la}" fill="#caffd9" font-size="10" font-weight="600" stroke="#0b2f17" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${S.fmtV(c.v)} · ${S.fmtA(Math.abs(c.i))}</text>`;
       for (let i = 0; i < pinCount(it); i++) {
         if (hiddenPin(it, i)) continue;
         const p = pinPos(it, i), act = (ui.pending && ui.pending.id === it.id && ui.pending.pin === i) || (ui.wiring && ui.wiring.from.id === it.id && ui.wiring.from.pin === i);
@@ -801,9 +824,9 @@ function draw() {
     }
     if (paper) {
       const rf = Paper.ref(it), vv = Paper.val(it);
-      o += `<g transform="translate(${it.x} ${it.y})">${sel ? '<rect x="-46" y="-34" width="92" height="68" rx="6" fill="#2b8fd0" fill-opacity=".08" stroke="#2b8fd0" stroke-width="1.2" stroke-dasharray="5 4"/>' : ''}${Paper.sym(symbol(it, c))}</g>`;
-      if (rf) o += `<text x="${it.x}" y="${top + 6}" text-anchor="middle" fill="#111111" font-size="13" font-weight="700" font-style="italic" font-family="'Times New Roman',Georgia,serif">${esc(rf)}</text>`;
-      if (vv) o += `<text x="${it.x}" y="${it.y + bot}" text-anchor="middle" fill="#333333" font-size="11" font-style="italic" font-family="'Times New Roman',Georgia,serif">${esc(vv)}</text>`;
+      o += `<g transform="translate(${it.x} ${it.y})">${sel ? '<rect x="-46" y="-34" width="92" height="68" rx="6" fill="#2b8fd0" fill-opacity=".08" stroke="#2b8fd0" stroke-width="1.2" stroke-dasharray="5 4"/>' : ''}${rotWrap(it, Paper.sym(symbol(it, c)))}</g>`;
+      if (rf) o += `<text x="${lx}" y="${topY + 6}" text-anchor="${la}" fill="#111111" font-size="13" font-weight="700" font-style="italic" font-family="'Times New Roman',Georgia,serif">${esc(rf)}</text>`;
+      if (vv) o += `<text x="${lx}" y="${botY}" text-anchor="${la}" fill="#333333" font-size="11" font-style="italic" font-family="'Times New Roman',Georgia,serif">${esc(vv)}</text>`;
       for (let i = 0; i < pinCount(it); i++) {
         if (hiddenPin(it, i)) continue;
         const p = pinPos(it, i), n = state.wires.filter((x) => (x.a === it.id && x.ai === i) || (x.b === it.id && x.bi === i)).length;
@@ -815,11 +838,11 @@ function draw() {
       }
       continue;
     }
-    o += `<g transform="translate(${it.x} ${it.y})"><g${it.type === 'ground' ? ' display="none"' : ''}><rect x="-42" y="-28" width="84" height="56" rx="11" fill="url(#${sel ? 'bodyS' : 'bodyg'})" stroke="${sel ? '#ffb454' : '#4b6c8f'}" stroke-width="${sel ? 2.2 : 1.2}" filter="url(#shd)"/><path d="M-34-27.4H34" stroke="#ffffff" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/></g>${symbol(it, c)}</g>`;
-    o += `<text x="${it.x}" y="${top}" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="600">${esc(it.ref)}</text>`;
+    o += `<g transform="translate(${it.x} ${it.y})">${rotWrap(it, `<g${it.type === 'ground' ? ' display="none"' : ''}><rect x="-42" y="-28" width="84" height="56" rx="11" fill="url(#${sel ? 'bodyS' : 'bodyg'})" stroke="${sel ? '#ffb454' : '#4b6c8f'}" stroke-width="${sel ? 2.2 : 1.2}" filter="url(#shd)"/><path d="M-34-27.4H34" stroke="#ffffff" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/></g>${symbol(it, c)}`)}</g>`;
+    o += `<text x="${lx}" y="${topY}" text-anchor="${la}" fill="#ffffff" font-size="12" font-weight="600">${esc(it.ref)}</text>`;
     const info = itemInfo(it, c);
-    if (info) o += `<text x="${it.x}" y="${it.y + bot}" text-anchor="middle" fill="#b9c9dc" font-size="11">${esc(info)}</text>`;
-    if (report.flowing && it.type !== 'ground' && Math.abs(c.i) > S.FLOW_A && it.type !== 'switch' && it.type !== 'voltmeter') o += `<text x="${it.x}" y="${it.y + bot + 13}" text-anchor="middle" fill="#7fe3b8" font-size="10">${S.fmtV(c.v)} · ${S.fmtA(Math.abs(c.i))}</text>`;
+    if (info) o += `<text x="${lx}" y="${botY}" text-anchor="${la}" fill="#b9c9dc" font-size="11">${esc(info)}</text>`;
+    if (report.flowing && it.type !== 'ground' && Math.abs(c.i) > S.FLOW_A && it.type !== 'switch' && it.type !== 'voltmeter') o += `<text x="${lx}" y="${botY + 13}" text-anchor="${la}" fill="#7fe3b8" font-size="10">${S.fmtV(c.v)} · ${S.fmtA(Math.abs(c.i))}</text>`;
     for (let i = 0; i < pinCount(it); i++) {
       if (hiddenPin(it, i)) continue;
       const p = pinPos(it, i), isP = ui.pending && ui.pending.id === it.id && ui.pending.pin === i, isW = ui.wiring && ui.wiring.from.id === it.id && ui.wiring.from.pin === i;
@@ -850,7 +873,7 @@ function draw() {
   }
   if (ui.toggle && now - ui.toggle.t < 450) {
     const sw = item(ui.toggle.id);
-    if (sw && sw.on && report.flowing) { const a = pinPos(sw, sw.flip ? 0 : 1); o += fxSpark(a.x - (sw.flip ? -26 : 26), a.y, 7, 77, ` data-t0="${ui.toggle.t}" data-ttl="450"`); }
+    if (sw && sw.on && report.flowing) { const a = pinPos(sw, sw.flip ? 0 : 1), dd = Math.hypot(sw.x - a.x, sw.y - a.y) || 1; o += fxSpark(a.x + (sw.x - a.x) / dd * 26, a.y + (sw.y - a.y) / dd * 26, 7, 77, ` data-t0="${ui.toggle.t}" data-ttl="450"`); }
   }
   if (window.LabOverlay) { try { o += window.LabOverlay(); } catch (e) { /* щупы не должны ломать рисование */ } }
   svg.innerHTML = o;
@@ -1119,6 +1142,7 @@ window.addEventListener('keydown', (e) => {
   const tag = (e.target.tagName || '').toLowerCase();
   if (e.key === 'Escape') { ui.pending = null; ui.wiring = null; if (ui.deleteMode) toggleDelete(); draw(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && tag !== 'input') { e.preventDefault(); undo(); return; }
+  if ((e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К') && !e.ctrlKey && !e.metaKey && tag !== 'input' && tag !== 'select' && tag !== 'textarea' && ui.sel && ui.sel.kind === 'item') { e.preventDefault(); EA.rotateSelected(); return; }
   if ((e.key === 'Delete' || e.key === 'Backspace') && tag !== 'input' && tag !== 'select') { e.preventDefault(); deleteSelected(); }
 });
 
@@ -1339,7 +1363,7 @@ window.EA = {
     return { items: state.items, wires: state.wires, sel: ui.sel && ui.sel.kind === 'item' ? item(ui.sel.id) : null, mode: ui.mode, report, lessonId: l.id, tasksDone: st.filter(Boolean).length, meter: $('meter').value, timebase: sim.window, running };
   },
   fillProps: fillItemProps, newItemDefaults(type, props) { return { id: 0, type, x: 0, y: 0, flip: false, ref: '', ...TYPES[type].defaults, ...(props || {}) }; }, addWithProps(type, props) { const n = state.items.length; addComponent(type); const it = state.items[state.items.length - 1]; if (it && state.items.length > n) { Object.assign(it, props || {}); if (type === 'switch') it.on = !!(props && props.on); recompute(); } return it; },
-  undo, deleteSelected, fitView, flipSelected() { const it = ui.sel && ui.sel.kind === 'item' ? item(ui.sel.id) : null; if (it && it.type !== 'ground') { pushHistory(); it.flip = !it.flip; recompute(); } }, hasSel: () => !!ui.sel, selKind: () => (ui.sel ? ui.sel.kind : null), canUndo: () => history.length > 0, deleteMode: () => ui.deleteMode,
+  undo, deleteSelected, fitView, rotateSelected() { const it = ui.sel && ui.sel.kind === 'item' ? item(ui.sel.id) : null; if (it) { pushHistory(); it.rot = (((it.rot | 0) + 1) & 3); recompute(); } }, flipSelected() { const it = ui.sel && ui.sel.kind === 'item' ? item(ui.sel.id) : null; if (it && it.type !== 'ground') { pushHistory(); it.flip = !it.flip; recompute(); } }, hasSel: () => !!ui.sel, selKind: () => (ui.sel ? ui.sel.kind : null), canUndo: () => history.length > 0, deleteMode: () => ui.deleteMode,
   zoomBy(k) { const m = { x: zoom.x + zoom.w / 2, y: zoom.y + zoom.h / 2 }; zoomAt(m.x, m.y, k); }, relayout() { applyZoom(); },
   loadExample, gotoLesson, setMode, setWireKind: (k) => { ui.wireKind = k === 'wire' ? 'wire' : 'trace'; syncWireKind(); }, wireKind: () => ui.wireKind,
   // лаборатория: добавление деталей с номиналом, провода, очистка, перерисовка

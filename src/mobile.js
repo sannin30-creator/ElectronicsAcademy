@@ -24,7 +24,7 @@
     menu: 'M4 6h16M4 12h16M4 18h16', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',
     fit: '<circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',
     eraser: 'M4 16l9-10a2 2 0 013 0l3 3a2 2 0 010 3l-6 6H8zM9 11l6 6M12 20h8',
-    trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6', flip: 'M7 8l-4 4 4 4M17 8l4 4-4 4M3 12h18',
+    trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6', flip: 'M7 8l-4 4 4 4M17 8l4 4-4 4M3 12h18', rot: 'M20 12a8 8 0 11-3-6.2M20 4v5h-5',
     edit: 'M4 20l1-5L16 4l4 4L9 19zM13 7l4 4', play: '<path d="M7 4l13 8-13 8z" fill="currentColor"/>',
     book: 'M3 5h7a2 2 0 012 2v13a2 2 0 00-2-2H3zM21 5h-7a2 2 0 00-2 2v13a2 2 0 012-2h7z',
     meter: '<rect x="6" y="3" width="12" height="18" rx="2"/><rect x="8.5" y="5.5" width="7" height="4"/><circle cx="12" cy="15" r="2.5"/>',
@@ -119,7 +119,7 @@
       card.querySelectorAll('.b-v button').forEach((x) => { x.onclick = () => { bldView = x.dataset.v; card.__paint(); }; });
       card.querySelector('.b-pow').onclick = () => { bldPower = !bldPower; card.__paint(); vib(6); };
       card.querySelector('.b-add').onclick = () => {
-        const it = bldProps, props = Object.assign({}, it); delete props.__t; ['id', 'x', 'y', 'ref', 'type', 'flip'].forEach((k) => delete props[k]);
+        const it = bldProps, props = Object.assign({}, it); delete props.__t; ['id', 'x', 'y', 'ref', 'type', 'flip', 'rot'].forEach((k) => delete props[k]);
         window.EA.addWithProps(bldType, props); closeSheet(); toast('Добавлено: ' + window.Solver.TYPES[bldType].name + '. Перетащи на место'); vib(12); refresh(true);
       };
       // выбор детали: плитка только выбирает, а добавляет кнопка «Добавить на поле»
@@ -170,7 +170,7 @@
       <div class="m-left"><button id="mUndo" aria-label="Отменить">${ico('undo', 26)}</button><button id="mErase" aria-label="Ластик">${ico('eraser', 26)}</button></div>
       <div class="m-right"><button id="mIn" aria-label="Приблизить">${ico('plus', 26)}</button><button id="mOut" aria-label="Отдалить">${ico('minus', 26)}</button><button id="mFit" aria-label="Показать всё">${ico('fit', 26)}</button></div>
       <div class="m-wk" id="mWk"></div>
-      <div class="m-selbar" id="mSel" hidden><b id="mSelName"></b><button id="mSelProps">${ico('edit', 20)}<span>Свойства</span></button><button id="mSelFlip" aria-label="Отразить">${ico('flip', 20)}</button><button id="mSelDel" class="danger">${ico('trash', 20)}<span>Удалить</span></button></div>
+      <div class="m-selbar" id="mSel" hidden><b id="mSelName"></b><button id="mSelProps">${ico('edit', 20)}<span>Свойства</span></button><button id="mSelRot" aria-label="Повернуть">${ico('rot', 20)}<span>Повернуть</span></button><button id="mSelFlip" aria-label="Отразить">${ico('flip', 20)}</button><button id="mSelDel" class="danger">${ico('trash', 20)}<span>Удалить</span></button></div>
       <div class="m-nav"><button data-k="parts" id="nParts">${ico('plus', 26)}Детали</button><button data-k="run" id="nRun" class="go">${ico('play', 26)}Проверить</button><button data-k="lesson" id="nLes">${ico('book', 26)}Урок</button><button data-k="tool" id="nTool">${ico('meter', 26)}Прибор</button></div>
       <div class="m-toast" role="status"></div>`;
     document.body.appendChild(shell);
@@ -184,6 +184,7 @@
     $('mIn').onclick = () => window.EA.zoomBy(1.4); $('mOut').onclick = () => window.EA.zoomBy(1 / 1.4); $('mFit').onclick = () => window.EA.fitView();
     $('mTask').onclick = lessonSheet;
     $('mSelProps').onclick = toolSheet;
+    $('mSelRot').onclick = () => { window.EA.rotateSelected(); vib(8); };
     $('mSelFlip').onclick = () => { window.EA.flipSelected(); vib(8); };
     $('mSelDel').onclick = () => { window.EA.deleteSelected(); vib(20); toast('Удалено'); refresh(true); };
   }

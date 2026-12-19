@@ -25,10 +25,24 @@
     try { anim.tick(dt, now); } catch (e) { /* анимация не должна ломать окно */ }
     raf = requestAnimationFrame(loop);
   }
-  function startAnim(host, comp) {
+  function startAnim(host, comp, host2) {
     stopAnim();
-    const f = AN.A[comp.anim]; if (!f) return;
-    anim = f(host, comp); last = 0; raf = requestAnimationFrame(loop);
+    const list = [];
+    const f = AN.A[comp.anim]; if (f && host) list.push(f(host, comp));
+    const st = window.LibStory && window.LibStory.STORY[comp.type], f2 = st && st.anim2 && AN.A[st.anim2];
+    if (f2 && host2) list.push(f2(host2, comp));
+    if (!list.length) return;
+    anim = { tick(dt, now) { list.forEach((a) => { try { a.tick(dt, now); } catch (e) { /* ignore */ } }); }, stop() { list.forEach((a) => a.stop && a.stop()); } };
+    last = 0; raf = requestAnimationFrame(loop);
+  }
+  function storyHtml(comp) {
+    const st = window.LibStory && window.LibStory.STORY[comp.type];
+    if (!st) return { mid: '', end: '' };
+    const mid = `<div class="sec story-an"><b>💡 Аналогия: ${esc(st.analogy.title)}</b><p>${esc(st.analogy.text)}</p>${st.anim2 ? '<div id="libAnim2"></div>' : ''}</div>`;
+    const end = `<div class="sec story-hist"><b>📜 Как это появилось</b><ol class="tl">${st.history.map((h) => `<li><span>${esc(h[0])}</span>${esc(h[1])}</li>`).join('')}</ol></div>
+      <div class="sec story-facts"><b>✨ Интересные факты</b><ul>${st.facts.map((k) => `<li>${esc(k)}</li>`).join('')}</ul></div>
+      <div class="sec story-quirks"><b>🔧 Особенности работы</b><ul>${st.quirks.map((k) => `<li>${esc(k)}</li>`).join('')}</ul></div>`;
+    return { mid, end };
   }
 
   // ---------- каркас ----------
@@ -75,17 +89,20 @@
     const comp = ALLC.find((c) => c.type === cur) || ALLC[0];
     const lessonsHtml = comp.lessons.length ? `<div class="chips">Уроки: ${comp.lessons.map((id) => `<button class="chip" data-l="${id}">№${id}</button>`).join('')}</div>` : '';
     const pins = comp.extra ? comp.pins : window.Solver.TYPES[comp.type].pins;
+    const story = storyHtml(comp);
     $('libMain').innerHTML = `<h3>${esc(NAMES[comp.type])}</h3>${partCard(comp)}
       <div class="sec"><b>${comp.hack ? 'В чём суть.' : 'Что это.'}</b> ${esc(comp.what)}</div><div class="sec"><b>${comp.hack ? 'Почему это важно.' : 'Зачем нужно.'}</b> ${esc(comp.why)}</div>
       <div class="sec"><b>${comp.hack ? 'Как делать.' : 'Как работает.'}</b> ${esc(comp.how)}</div>
+      ${story.mid}
       ${comp.hack ? '' : '<h4>Попробуй сам</h4><div id="libAnim"></div>'}
+      ${story.end}
       <div class="sec"><b>${comp.hack ? 'Что понадобится.' : 'Какие бывают.'}</b><ul>${comp.kinds.map((k) => `<li>${esc(k)}</li>`).join('')}</ul></div>
       <div class="sec"><b>${comp.hack ? 'Как проверить.' : 'Как читать маркировку и выбирать.'}</b> ${esc(comp.read)}</div>
       ${comp.hack ? '' : `<div class="sec"><b>Выводы.</b> ${pins.map((p) => `<span class="pin">${esc(p)}</span>`).join(' ')}</div>`}
       <div class="sec bad"><b>Частые ошибки.</b><ul>${comp.mistakes.map((k) => `<li>${esc(k)}</li>`).join('')}</ul></div>
       ${comp.extra && !comp.hack ? `<div class="sec"><b>Где встречается.</b> ${comp.apps.map(esc).join(', ')}. Отдельной детали в симуляторе нет: эти компоненты ты увидишь в приборах режима «Мастерская».</div>` : ''}<div class="sec rule"><b>Запомни.</b> ${esc(comp.rule)}</div>
       <div class="actions">${comp.ex ? '<button class="btn primary inline" id="libShow">▶ Показать в симуляторе</button>' : comp.extra ? '<button class="btn primary inline" id="libWork">🔧 Открыть Мастерскую</button>' : '<span class="muted">Отдельной готовой схемы нет: найди деталь на палитре слева и собери свою.</span>'}${lessonsHtml}</div>`;
-    startAnim($('libAnim'), comp);
+    startAnim($('libAnim'), comp, $('libAnim2'));
     if (comp.extra && $('libWork')) $('libWork').onclick = () => { close(); const b = document.getElementById('repairBtn'); if (b) b.click(); };
     if (comp.ex) $('libShow').onclick = () => { close(); window.EA.loadExample(comp.ex); };
     body.querySelectorAll('[data-l]').forEach((b) => { b.onclick = () => { close(); window.EA.gotoLesson(+b.dataset.l); }; });
