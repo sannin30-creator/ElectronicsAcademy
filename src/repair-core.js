@@ -372,12 +372,77 @@
     { id: 'mon_ribbon', dev: 'monitor', title: 'Монитор: подсветка не включается', say: 'Картинка еле видна на свету, а подсветки нет. Монитор недавно разбирали.', pay: 560, faults: [F(5, 'open', 'linkr', 'шлейф подсветки вышел из разъёма', { link: 'lnP_panel' }), F(6, 'open', 'linkr', 'шлейф подсветки вышел из разъёма', { link: 'lnP_panel' })] },
     { id: 'tetris_lcd', dev: 'tetris', title: 'Тетрис: экран не светится', say: 'Звук есть, фигурки падают, а экран пустой. Контакт шлейфа окислился.', pay: 380, faults: [F(5, 'open', 'linkr', 'контакты шлейфа дисплея окислились и не касаются разъёма', { link: 'lnP_lcd' })] },
     { id: 'con_drvwire', dev: 'console', title: 'Приставка: привод не вращает диск', say: 'Вентилятор шумит, индикатор горит, а диск не крутится.', pay: 640, faults: [F(13, 'open', 'linkr', 'шлейф привода плохо вставлен в разъём', { link: 'lnP_drv' })] },
+    { id: 'flash_lift', dev: 'flash', title: 'Светодиод держится на честном слове', say: 'Фонарик то светит, то нет. Если нажать на светодиод пальцем, загорается.', pay: 120, faults: [F(3, 'open', 'lifted', 'вывод светодиода отошёл от площадки, пайки нет', { pin: 1 })] },
+    { id: 'tester_lift', dev: 'tester', title: 'Прозвонка: зуммер отвалился', say: 'При падении что-то стукнуло внутри. Теперь пищалка молчит.', pay: 130, faults: [F(3, 'open', 'lifted', 'вывод зуммера отпаялся от платы', { pin: 0 })] },
+    { id: 'cas_lift', dev: 'cassette', title: 'Плеер: кнопка не держит контакт', say: 'Кнопка нажимается, но музыка не включается. Раньше всё работало.', pay: 240, faults: [F(1, 'open', 'lifted', 'вывод кнопки оторвался от площадки', { pin: 1 })] },
+    { id: 'cd_lift', dev: 'cd', title: 'CD-плеер: звука нет, диск крутится', say: 'Диск вращается, лазер читает, а звука нет. Прибор падал со стола.', pay: 430, faults: [F(10, 'open', 'lifted', 'вывод транзистора звука отошёл от платы', { pin: 2 })] },
+    { id: 'bl_lift', dev: 'blender', title: 'Блендер: кнопка не реагирует', say: 'Нож не вращается, кнопка щёлкает. Внутри что-то болтается.', pay: 250, faults: [F(1, 'open', 'lifted', 'вывод выключателя отпаялся', { pin: 0 })] },
+    { id: 'pr_lift', dev: 'printer', title: 'Принтер: транзистор отпаялся', say: 'После переноски принтер включается, но ничего не делает. Внутри слышно, как что-то болтается.', pay: 530, faults: [F(9, 'open', 'lifted', 'вывод транзистора отошёл от площадки', { pin: 1 })] },
   ];
 
   // ---------- физика ---------- ---------- ----------
   const refs = (dev) => { const cnt = {}; return dev.items.map((d) => { const p = REFP[d[0]] || 'X'; cnt[p] = (cnt[p] || 0) + 1; return p + cnt[p]; }); };
   function makeJob(order) {
-    return { order, props: {}, faults: order.faults.map((f) => ({ ...f, fixed: false })), powered: false, env: {}, spent: 0, wasted: 0, hints: 0, replaced: [], fixedBy: {}, done: false, log: [] };
+    const job = { order, props: {}, faults: order.faults.map((f) => ({ ...f, fixed: false })), powered: false, env: {}, spent: 0, wasted: 0, hints: 0, replaced: [], fixedBy: {}, done: false, log: [], sj: {} };
+    // «отошедший» вывод: деталь стоит на месте, но один вывод не припаян
+    job.faults.forEach((f) => { if (f.clue === 'lifted') { const j = joint(job, f.i); j.off[f.pin || 0] = true; } });
+    return job;
+  }
+  // ---------- пайка по выводам ----------
+  // состояние паяных соединений детали: off[i] — вывод i не припаян, gone — деталь снята с платы,
+  // dead — деталь погибла от перегрева, fresh — новая деталь из ящика, ещё не впаянная до конца
+  function joint(job, idx) { job.sj = job.sj || {}; return job.sj[idx] || (job.sj[idx] = { off: [], gone: false, dead: false, fresh: null, re: [], dx: 0, dy: 0 }); }
+  const jointOf = (job, idx) => (job.sj && job.sj[idx]) || null;
+  const pinOff = (job, idx, pin) => { const j = jointOf(job, idx); return !!(j && (j.gone || j.off[pin])); };
+  // деталь не работает, если снята, погибла или хотя бы один вывод не припаян
+  const unsoldered = (job, idx) => { const j = jointOf(job, idx); return !!(j && (j.gone || j.dead || j.off.some(Boolean))); };
+  // деталь можно двигать, когда отпаяны все выводы (или она снята)
+  const isLoose = (job, idx, n) => { const j = jointOf(job, idx); if (!j) return false; if (j.gone) return true; for (let i = 0; i < n; i++) if (!j.off[i]) return false; return true; };
+  // что гибнет от перегрева паяльником: слово, которое увидит игрок
+  const BURSTY = { capacitor: 'взорвался', led: 'перегорел', diode: 'перегорел', zener: 'перегорел', npn: 'перегорел', nmos: 'перегорел', opamp: 'перегорела', timer555: 'перегорела', ldr: 'треснул', ntc: 'треснул', gate: 'перегорела', dff: 'перегорел' };
+  const burstWord = (type) => BURSTY[type] || '';
+  function desolderPin(dev, job, idx, pin) { const j = joint(job, idx); if (j.gone) return { ok: false }; j.off[pin] = true; return { ok: true }; }
+  // готов ли комплект выводов: все припаяны
+  function solderPin(dev, job, idx, pin, n) {
+    const j = joint(job, idx); if (j.gone) return { ok: false };
+    j.off[pin] = false; j.re[pin] = true;
+    let fixed = false, replaced = null;
+    const lf = job.faults.find((f) => f.i === idx && f.clue === 'lifted' && !f.fixed && (f.pin || 0) === pin);
+    if (lf) { lf.fixed = true; job.replaced.push(idx); fixed = true; }
+    let all = true; for (let i = 0; i < n; i++) if (j.off[i]) all = false;
+    if (all) {
+      if (j.fresh) { const opt = j.fresh; j.fresh = null; replaced = replace(dev, job, idx, { ...opt, price: 0 }); fixed = fixed || replaced.fixed; }
+      else {
+        const f = activeFault(job, idx);
+        let allRe = true; for (let i = 0; i < n; i++) if (!j.re[i]) allRe = false;
+        if (f && (f.clue === 'cold' || f.clue === 'wire') && allRe) { f.fixed = true; job.replaced.push(idx); fixed = true; }
+      }
+    }
+    return { ok: true, all, fixed, replaced };
+  }
+  // снять деталь с платы (все выводы должны быть отпаяны)
+  function removePart(dev, job, idx, n) { if (!isLoose(job, idx, n)) return { ok: false }; const j = joint(job, idx); j.gone = true; j.dx = 0; j.dy = 0; return { ok: true }; }
+  // поставить новую деталь из ящика на площадки: выводы ещё не припаяны
+  function placePart(dev, job, idx, opt, n) {
+    const j = joint(job, idx); if (!j.gone) return { ok: false };
+    j.gone = false; j.dead = false; j.dx = 0; j.dy = 0; j.fresh = opt; j.re = []; for (let i = 0; i < n; i++) j.off[i] = true;
+    return { ok: true };
+  }
+  // положить старую деталь обратно (она ещё годна)
+  function putBack(dev, job, idx, n) {
+    const j = joint(job, idx); if (!j.gone) return { ok: false };
+    j.gone = false; j.dx = 0; j.dy = 0; j.re = []; for (let i = 0; i < n; i++) j.off[i] = true;
+    return { ok: true };
+  }
+  // перегрев вывода: площадка обгорает, а нежные детали гибнут
+  function overheat(dev, job, idx) {
+    const j = joint(job, idx), ty = dev.items[idx][0], w = burstWord(ty);
+    job.spent += 5;
+    if (!w) return { burst: false };
+    j.dead = true; j.fresh = null;
+    if (!activeFault(job, idx)) job.faults.push({ i: idx, kind: 'open', clue: 'burnt', desc: 'деталь погибла от перегрева паяльником', fixed: false, extra: true });
+    job.wasted++;
+    return { burst: true, word: w, type: ty };
   }
   const nominal = (dev, idx) => ({ ...S.TYPES[dev.items[idx][0]].defaults, ...dev.items[idx][1] });
   const activeFault = (job, idx) => job.faults.find((f) => f.i === idx && !f.fixed);
@@ -392,6 +457,7 @@
       if (env[idx]) Object.assign(it, env[idx]);
       if (idx === dev.power) it.on = opt.power !== undefined ? !!opt.power : !!job.powered;
       const f = activeFault(job, idx);
+      if (!opt.healthy && unsoldered(job, idx)) removed.add(idx);
       if (f && !opt.healthy) {
         if (f.kind === 'open') removed.add(idx);
         else if (f.kind === 'short') { it.type = 'resistor'; it.value = 0.05; }
@@ -530,6 +596,7 @@
     const next = { ...cur, ...opt.props };
     job.props[idx] = { ...(job.props[idx] || {}), ...opt.props };
     job.spent += opt.price; job.replaced.push(idx);
+    if (job.sj) delete job.sj[idx];
     // деталь исправна и уже стоит как надо: замена была зря
     const linkF = f && (f.clue === 'linkw' || f.clue === 'linkr');
     if (f && !linkF) f.fixed = true; else if (!f && isNom(cur) || linkF) job.wasted++;
@@ -539,6 +606,7 @@
   function resolder(dev, job, idx) {
     const f = activeFault(job, idx);
     if (f && (f.clue === 'cold' || f.clue === 'wire')) { f.fixed = true; job.replaced.push(idx); return { fixed: true }; }
+    if (f && f.clue === 'lifted') { f.fixed = true; job.replaced.push(idx); if (job.sj) delete job.sj[idx]; return { fixed: true }; }
     return { fixed: false };
   }
   // ремонт соединения: провод пропаивают заново, шлейф переустанавливают
@@ -584,5 +652,5 @@
   };
   const clientOf = (o) => CLIENTS[ORDERS.indexOf(o) % CLIENTS.length];
   const sayOf = (o) => (clientOf(o)[2] === 'f' && SAY_F[o.id]) || o.say;
-  return { DEVICES, ORDERS, CLIENTS, clientOf, sayOf, SAY_F, PRICE, REFP, refs, makeJob, nominal, build, jumper, simulate, compOf, measure, runTests, options, replace, resolder, hint, orderStars, docVoltages, activeFault, fixLink, linkFaultOf, specKey, partKey, catalog, specLabel, STARTER, CATS, TYPE_NAME, gndPin };
+  return { DEVICES, ORDERS, CLIENTS, clientOf, sayOf, SAY_F, PRICE, REFP, refs, makeJob, nominal, build, jumper, joint, jointOf, pinOff, unsoldered, isLoose, burstWord, desolderPin, solderPin, removePart, placePart, putBack, overheat, simulate, compOf, measure, runTests, options, replace, resolder, hint, orderStars, docVoltages, activeFault, fixLink, linkFaultOf, specKey, partKey, catalog, specLabel, STARTER, CATS, TYPE_NAME, gndPin };
 });

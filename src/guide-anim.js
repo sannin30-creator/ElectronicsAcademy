@@ -330,6 +330,141 @@
     return () => {};
   };
 
+
+  // ===== v3.9: анимации для практикума (часть 3) =====
+  const BG = (w, h) => `<rect width="${w}" height="${h}" rx="12" fill="#1a1613"/>`;
+  const sfx = (n) => { if (root.Sound) root.Sound.sfx(n); };
+  // Потенциометр / делитель: движок снимает часть напряжения
+  A.divider = (el) => {
+    const r = panel(el, sv(420, 230, BG(420, 230) + `<text x="40" y="26" font-size="12" fill="#9fb4d0">Вход 9 В</text><rect x="70" y="40" width="40" height="150" rx="8" fill="#6b4a2e" stroke="#c9a06a" stroke-width="3"/><g id="wp"><path id="wpa" d="" fill="#ffd166"/></g><rect id="wf" x="76" y="46" width="28" height="0" fill="#ffb84a" opacity=".55"/><path d="M110 115H210" stroke="#ffd166" stroke-width="4"/><circle id="wd" cx="110" cy="115" r="6" fill="#ffd166"/><g transform="translate(230 40)"><rect width="150" height="150" rx="10" fill="#241e1a" stroke="#463f3a"/><rect id="vb" x="40" y="140" width="70" height="0" fill="#4bd49a"/><text x="75" y="22" text-anchor="middle" font-size="12" fill="#9fb4d0">выход</text><text id="vt" x="75" y="80" text-anchor="middle" font-size="26" font-weight="800" fill="#fff"></text></g>`) + slider('dp', 'Положение движка, %', 0, 100, 1, 50) + slider('dr', 'Нагрузка на выходе, кОм (∞ = 100)', 1, 100, 1, 100) + '<div class="ga-cap">Потенциометр — резистор с подвижным контактом. Движок делит его на две части, и на выходе получается часть входного напряжения. Подключённая нагрузка «подтягивает» выход вниз: чем она легче, тем сильнее.</div>');
+    return ticker(() => {
+      const f = +$(r, '#dp').value / 100, Rl = +$(r, '#dr').value, Rt = 10, R2 = Rt * f, R1 = Rt * (1 - f);
+      const Rp = Rl >= 100 ? R2 : (R2 * Rl) / ((R2 || 1e-9) + Rl), v = 9 * Rp / (R1 + Rp || 1e-9);
+      $(r, '#dpv').textContent = Math.round(f * 100) + '%'; $(r, '#drv').textContent = Rl >= 100 ? '∞' : Rl + ' кОм';
+      const y = 190 - 150 * f; $(r, '#wd').setAttribute('cy', y); $(r, '#wd').setAttribute('cx', 90); $(r, '#wpa').setAttribute('d', `M60 ${y}L72 ${y - 7}V${y + 7}Z`);
+      $(r, '#wf').setAttribute('y', y); $(r, '#wf').setAttribute('height', 190 - y - 0);
+      $(r, '#vb').setAttribute('y', 140 - v / 9 * 100); $(r, '#vb').setAttribute('height', v / 9 * 100); $(r, '#vt').textContent = f1(v, 2) + ' В';
+    });
+  };
+  // Нагрев резистора: P = U²/R, бюджет мощности
+  A.heat = (el) => {
+    const r = panel(el, sv(420, 220, BG(420, 220) + `<g transform="translate(40 60)"><rect x="20" y="30" width="140" height="40" rx="14" fill="#d9a35a" stroke="#8a5a1f" stroke-width="3"/><g id="rb"></g><circle id="rg" cx="90" cy="50" r="60" fill="#ff5a2a" opacity="0"/><g id="sm"></g></g><g transform="translate(250 30)"><rect width="140" height="150" rx="10" fill="#241e1a" stroke="#463f3a"/><text x="70" y="22" text-anchor="middle" font-size="12" fill="#9fb4d0">выделяется</text><text id="pw" x="70" y="62" text-anchor="middle" font-size="24" font-weight="800" fill="#ffd166"></text><text x="70" y="96" text-anchor="middle" font-size="11" fill="#9fb4d0">бюджет резистора 0,25 Вт</text><rect x="20" y="108" width="100" height="14" rx="7" fill="#3a332d"/><rect id="pb" x="20" y="108" width="0" height="14" rx="7" fill="#4bd49a"/><text id="pv" x="70" y="142" text-anchor="middle" font-size="12" font-weight="700"></text></g>`) + slider('hu', 'Напряжение U, В', 1, 24, 1, 9) + slider('hr', 'Сопротивление R, Ом', 20, 1000, 10, 100) + '<div class="ga-cap">Мощность нагрева P = U² / R. У каждого резистора есть бюджет: превысишь — он раскалится, почернеет и перегорит. Напряжение вырастило вдвое — нагрев вырос вчетверо.</div>');
+    const sm = $(r, '#sm'), rb = $(r, '#rb'); rb.innerHTML = ['#c0392b', '#2c2c2c', '#8a5a1f'].map((c, i) => `<rect x="${60 + i * 22}" y="30" width="8" height="40" fill="${c}"/>`).join('');
+    let acc = 0;
+    return ticker((dt, t) => {
+      const U = +$(r, '#hu').value, R = +$(r, '#hr').value, P = U * U / R, k = Math.min(P / 0.25, 3);
+      $(r, '#huv').textContent = U + ' В'; $(r, '#hrv').textContent = R + ' Ом'; $(r, '#pw').textContent = f1(P, 2) + ' Вт';
+      $(r, '#pb').setAttribute('width', Math.min(1, P / 0.25) * 100); $(r, '#pb').setAttribute('fill', k < 0.8 ? '#4bd49a' : k < 1 ? '#ffd166' : '#ff4d5e');
+      $(r, '#pv').textContent = k < 0.8 ? 'холодный' : k < 1 ? 'тёплый' : k < 2 ? 'ПЕРЕГРЕВ!' : 'ДЫМ!'; $(r, '#pv').setAttribute('fill', k < 1 ? '#9fe0b0' : '#ff8a8a');
+      $(r, '#rg').setAttribute('opacity', Math.max(0, Math.min(0.6, (k - 0.6) * 0.5)) * (0.8 + 0.2 * Math.sin(t * 8)));
+      acc += dt; if (k > 1 && acc > 0.12) { acc = 0; const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', 90 + (Math.random() - .5) * 50); c.setAttribute('cy', 30); c.setAttribute('r', 5); c.setAttribute('fill', '#8a8a8a'); c.setAttribute('opacity', '.6'); c.dataset.y = 30; sm.appendChild(c); }
+      [...sm.children].forEach((c) => { const y = +c.dataset.y - dt * 50; c.dataset.y = y; c.setAttribute('cy', y); c.setAttribute('r', 5 + (30 - y) / 6); c.setAttribute('opacity', Math.max(0, 0.6 - (30 - y) / 90)); if (y < -50) c.remove(); });
+    });
+  };
+  // Просадка батареи: внутреннее сопротивление
+  A.sag = (el) => {
+    const r = panel(el, sv(420, 220, BG(420, 220) + `<g transform="translate(30 30)"><rect width="150" height="130" rx="10" fill="#241e1a" stroke="#463f3a"/><rect x="45" y="22" width="60" height="86" rx="6" fill="#3a2f1a" stroke="#aeb9cc" stroke-width="3"/><rect x="62" y="12" width="26" height="12" fill="#aeb9cc"/><rect id="ir" x="45" y="22" width="60" height="0" fill="#ff5a2a" opacity=".55"/><text x="75" y="130" text-anchor="middle" font-size="10" fill="#9fb4d0"></text></g><g transform="translate(210 30)"><rect width="180" height="130" rx="10" fill="#241e1a" stroke="#463f3a"/><text x="90" y="24" text-anchor="middle" font-size="12" fill="#9fb4d0">напряжение на клеммах</text><text id="sv" x="90" y="66" text-anchor="middle" font-size="28" font-weight="800" fill="#ffd166"></text><text id="sl" x="90" y="92" text-anchor="middle" font-size="11" fill="#9fb4d0"></text><rect x="20" y="104" width="140" height="10" rx="5" fill="#3a332d"/><rect id="sb" x="20" y="104" width="140" height="10" rx="5" fill="#4bd49a"/></g>`) + slider('sI', 'Ток нагрузки, мА', 0, 500, 10, 100) + slider('sr', 'Внутреннее сопротивление r, Ом', 0, 10, 0.5, 2) + '<div class="ga-cap">У настоящей батареи есть внутреннее сопротивление r. Течёт ток — часть напряжения теряется на самой батарее: U = E − I·r. Поэтому севшая батарея «держит» лампочку хуже, чем светодиод.</div>');
+    return ticker(() => {
+      const E = 9, I = +$(r, '#sI').value / 1000, rr = +$(r, '#sr').value, U = Math.max(0, E - I * rr), drop = E - U;
+      $(r, '#sIv').textContent = Math.round(I * 1000) + ' мА'; $(r, '#srv').textContent = rr + ' Ом';
+      $(r, '#sv').textContent = f1(U, 2) + ' В'; $(r, '#sl').textContent = 'потеряно внутри: ' + f1(drop, 2) + ' В'; $(r, '#sb').setAttribute('width', 140 * U / E); $(r, '#sb').setAttribute('fill', U > 7.5 ? '#4bd49a' : U > 5 ? '#ffd166' : '#ff4d5e');
+      $(r, '#ir').setAttribute('height', 86 * drop / E);
+    });
+  };
+  // Фильтры: ФНЧ и ФВЧ
+  A.filter = (el) => {
+    const r = panel(el, sv(420, 250, BG(420, 250) + `<g transform="translate(24 16)">${graphBox(372, 90)}<path id="fi" d="" stroke="#52c5ff" stroke-width="2" fill="none"/><path id="fo" d="" stroke="#ffd166" stroke-width="3" fill="none"/><text x="6" y="14" font-size="10" fill="#52c5ff">вход</text><text x="40" y="14" font-size="10" fill="#ffd166">выход</text></g><g transform="translate(24 124)"><rect width="372" height="74" rx="8" fill="#1a1613" stroke="#463f3a"/><path id="fc" d="" stroke="#c792ea" stroke-width="3" fill="none"/><circle id="fp" r="5" fill="#fff"/><text x="6" y="14" font-size="10" fill="#c792ea">усиление по частотам</text><path id="fcut" d="" stroke="#4bd49a" stroke-dasharray="3 4"/></g>`) + '<div class="ga-btns"><button class="btn primary" id="fl">Пропускает низкие (ФНЧ)</button><button class="btn inline" id="fh">Пропускает высокие (ФВЧ)</button></div>' + slider('ff', 'Частота сигнала, Гц', 10, 10000, 10, 200) + slider('fcr', 'Частота среза RC, Гц', 50, 2000, 10, 500) + '<div class="ga-cap">Резистор и конденсатор вместе — фильтр. ФНЧ «гасит» быстрые колебания (как стена, глушащая высокие звуки). ФВЧ, наоборот, срезает медленные изменения и постоянную составляющую. На частоте среза сигнал слабеет примерно до 70%.</div>');
+    let lp = true; $(r, '#fl').onclick = () => { lp = true; sfx('tick'); }; $(r, '#fh').onclick = () => { lp = false; sfx('tick'); };
+    const gain = (f, fc) => (lp ? 1 / Math.sqrt(1 + (f / fc) ** 2) : (f / fc) / Math.sqrt(1 + (f / fc) ** 2));
+    let ph = 0;
+    return ticker((dt) => {
+      const f = +$(r, '#ff').value, fc = +$(r, '#fcr').value; $(r, '#ffv').textContent = f + ' Гц'; $(r, '#fcrv').textContent = fc + ' Гц';
+      ph += dt * Math.min(12, 1.5 + Math.log10(f) * 2.2) * 2;
+      const g = gain(f, fc), cyc = 2 + Math.log10(f / 10) * 1.2; let di = '', dO = '';
+      for (let x = 0; x <= 372; x += 4) { const a = (x / 372) * cyc * 2 * Math.PI - ph; di += (x ? 'L' : 'M') + x + ' ' + (45 - 34 * Math.sin(a)); dO += (x ? 'L' : 'M') + x + ' ' + (45 - 34 * g * Math.sin(a - 0.6)); }
+      $(r, '#fi').setAttribute('d', di); $(r, '#fo').setAttribute('d', dO);
+      let dc = ''; for (let i = 0; i <= 100; i++) { const ff = Math.pow(10, 1 + 3 * i / 100), x = i / 100 * 372; dc += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + (68 - 58 * gain(ff, fc)).toFixed(1); }
+      $(r, '#fc').setAttribute('d', dc); const px = (Math.log10(f) - 1) / 3 * 372; $(r, '#fp').setAttribute('cx', px); $(r, '#fp').setAttribute('cy', 68 - 58 * g);
+      const cx = (Math.log10(fc) - 1) / 3 * 372; $(r, '#fcut').setAttribute('d', `M${cx} 4V70`);
+    });
+  };
+  // Резонанс LC-контура
+  A.resonance = (el) => {
+    const r = panel(el, sv(420, 230, BG(420, 230) + `<g transform="translate(24 16)"><rect width="372" height="130" rx="8" fill="#1a1613" stroke="#463f3a"/><path id="rc" d="" stroke="#c792ea" stroke-width="3" fill="none"/><circle id="rp" r="6" fill="#ffd166"/><text id="rt" x="186" y="120" text-anchor="middle" font-size="11" fill="#9fb4d0"></text><text x="8" y="16" font-size="10" fill="#c792ea">отклик контура</text></g>`) + slider('rl', 'Индуктивность L, мГн', 1, 100, 1, 20) + slider('rcc', 'Ёмкость C, нФ', 10, 1000, 10, 100) + slider('rf', 'Частота сигнала, кГц', 1, 50, 0.5, 5) + '<div class="ga-cap">Катушка и конденсатор «перекидывают» энергию туда-обратно, как качели. У такого контура есть своя частота f = 1 / (2π√LC). Сигнал той же частоты раскачивает его сильнее всего — так радиоприёмник выбирает одну станцию из многих.</div>');
+    const f0 = () => 1 / (2 * Math.PI * Math.sqrt(+$(r, '#rl').value / 1000 * +$(r, '#rcc').value * 1e-9)) / 1000;
+    return ticker(() => {
+      const L = +$(r, '#rl').value, C = +$(r, '#rcc').value, fs = +$(r, '#rf').value, fr = f0(); $(r, '#rlv').textContent = L + ' мГн'; $(r, '#rccv').textContent = C + ' нФ'; $(r, '#rfv').textContent = fs + ' кГц';
+      const resp = (f) => 1 / Math.sqrt(1 + (4 * ((f - fr) / fr) * 4) ** 2 * 1);
+      let d = ''; for (let i = 0; i <= 100; i++) { const f = 0.5 + 49.5 * i / 100; d += (i ? 'L' : 'M') + (i / 100 * 372).toFixed(1) + ' ' + (112 - 90 * Math.max(0, resp(f))).toFixed(1); }
+      $(r, '#rc').setAttribute('d', d); $(r, '#rp').setAttribute('cx', (fs - 0.5) / 49.5 * 372); $(r, '#rp').setAttribute('cy', 112 - 90 * resp(fs));
+      $(r, '#rt').textContent = 'собственная частота ≈ ' + f1(fr, 1) + ' кГц'; $(r, '#rt').setAttribute('fill', Math.abs(fs - fr) / fr < 0.08 ? '#4bd49a' : '#9fb4d0');
+    });
+  };
+  // Компаратор и триггер Шмитта
+  A.comparator = (el) => {
+    const r = panel(el, sv(420, 230, BG(420, 230) + `<g transform="translate(24 14)"><rect width="372" height="110" rx="8" fill="#1a1613" stroke="#463f3a"/><path id="cin" d="" stroke="#52c5ff" stroke-width="2.5" fill="none"/><path id="cth" d="" stroke="#4bd49a" stroke-dasharray="4 4"/><path id="cth2" d="" stroke="#4bd49a" stroke-dasharray="4 4"/><path id="cout" d="" stroke="#ffd166" stroke-width="3" fill="none" transform="translate(0 0)"/><text x="6" y="14" font-size="10" fill="#52c5ff">вход</text><text x="46" y="14" font-size="10" fill="#ffd166">выход (да/нет)</text></g><g transform="translate(170 138)"><circle id="lt" cx="40" cy="30" r="22" fill="#383533"/><circle id="lg" cx="40" cy="30" r="46" fill="url(#ga-glow)" opacity="0"/><text x="40" y="76" text-anchor="middle" font-size="11" fill="#9fb4d0">лампа</text></g>`) + slider('cr', 'Порог (опорное напряжение), %', 20, 80, 1, 50) + '<div class="ga-btns"><button class="btn primary" id="cs">Гистерезис: выкл</button></div>' + '<div class="ga-cap">Компаратор сравнивает два напряжения и отвечает только «да» или «нет». Вход плавно ползёт вверх-вниз, а выход мгновенно щёлкает. Триггер Шмитта использует два порога: вниз выключается ниже, вверх включается выше — шум на входе уже не заставляет дребезжать.</div>');
+    let hys = false, out = 0, ph = 0, pts = []; $(r, '#cs').onclick = () => { hys = !hys; $(r, '#cs').textContent = 'Гистерезис: ' + (hys ? 'вкл' : 'выкл'); sfx('tick'); };
+    return ticker((dt, t) => {
+      const th = +$(r, '#cr').value / 100; $(r, '#crv').textContent = Math.round(th * 100) + '%';
+      ph += dt; const v = 0.5 + 0.38 * Math.sin(ph * 1.2) + 0.07 * Math.sin(ph * 17) + 0.04 * Math.sin(ph * 31), hi = hys ? Math.min(0.95, th + 0.12) : th, lo = hys ? Math.max(0.05, th - 0.12) : th;
+      if (v > hi) out = 1; else if (v < lo) out = 0;
+      pts.push([v, out]); if (pts.length > 186) pts.shift();
+      $(r, '#cin').setAttribute('d', 'M' + pts.map((p, i) => (i * 2) + ' ' + (100 - 85 * p[0]).toFixed(1)).join('L'));
+      $(r, '#cout').setAttribute('d', 'M' + pts.map((p, i) => (i * 2) + ' ' + (p[1] ? 22 : 40)).join('L'));
+      $(r, '#cth').setAttribute('d', `M0 ${100 - 85 * hi}H372`); $(r, '#cth2').setAttribute('d', hys ? `M0 ${100 - 85 * lo}H372` : '');
+      $(r, '#lt').setAttribute('fill', out ? '#fff2b8' : '#383533'); $(r, '#lg').setAttribute('opacity', out ? 0.9 : 0);
+    });
+  };
+  // D-триггер и счётчик
+  A.flipflop = (el) => {
+    const r = panel(el, sv(420, 240, BG(420, 240) + `<g transform="translate(24 14)"><rect width="372" height="104" rx="8" fill="#1a1613" stroke="#463f3a"/><text x="6" y="14" font-size="10" fill="#52c5ff">такт</text><path id="wc" d="" stroke="#52c5ff" stroke-width="2" fill="none"/><text x="6" y="46" font-size="10" fill="#c792ea">D</text><path id="wd" d="" stroke="#c792ea" stroke-width="2" fill="none"/><text x="6" y="78" font-size="10" fill="#ffd166">Q — память</text><path id="wq" d="" stroke="#ffd166" stroke-width="3" fill="none"/></g><g transform="translate(24 134)" id="bits"></g>`) + '<div class="ga-btns"><button class="btn primary" id="fd">D = 0</button><button class="btn inline" id="fk">⏱ Такт ↑</button><button class="btn inline" id="fa">▶ Авто-счёт</button></div>' + '<div class="ga-cap">D-триггер запоминает один бит. Он смотрит на вход D только в миг, когда такт идёт вверх, и запоминает увиденное. Если соединить его выход с собственным входом (через инвертор), он начнёт делить частоту на 2. Цепочка таких триггеров — двоичный счётчик.</div>');
+    let D = 0, Q = 0, clk = 0, auto = false, tm = 0, cnt = 0; const W = [[], [], []];
+    const push = () => { W[0].push(clk); W[1].push(D); W[2].push(Q); if (W[0].length > 93) W.forEach((a) => a.shift()); };
+    const edge = () => { Q = D; cnt = (cnt + 1) % 16; sfx('tick'); };
+    $(r, '#fd').onclick = () => { D = 1 - D; $(r, '#fd').textContent = 'D = ' + D; sfx('tick'); };
+    $(r, '#fk').onclick = () => { clk = 1; edge(); setTimeout(() => { clk = 0; }, 160); };
+    $(r, '#fa').onclick = () => { auto = !auto; $(r, '#fa').textContent = auto ? '⏸ Стоп' : '▶ Авто-счёт'; };
+    return ticker((dt) => {
+      tm += dt; if (auto && tm > 0.5) { tm = 0; D = 1 - Q; $(r, '#fd').textContent = 'D = ' + D; clk = 1; edge(); setTimeout(() => { clk = 0; }, 200); }
+      if (tm > 0.1 || true) push();
+      const draw = (a, y0, id) => $(r, id).setAttribute('d', 'M' + a.map((v, i) => (i * 4) + ' ' + (y0 - 14 * v)).join('L'));
+      draw(W[0], 34, '#wc'); draw(W[1], 66, '#wd'); draw(W[2], 98, '#wq');
+      $(r, '#bits').innerHTML = [3, 2, 1, 0].map((b, i) => { const on = (cnt >> b) & 1; return `<g transform="translate(${20 + i * 90} 6)"><circle cx="30" cy="26" r="24" fill="${on ? '#fff2b8' : '#383533'}" stroke="#7f93b3" stroke-width="2"/><text x="30" y="32" text-anchor="middle" font-size="18" font-weight="800" fill="${on ? '#3a2f10' : '#7f93b3'}">${on}</text><text x="30" y="68" text-anchor="middle" font-size="10" fill="#9fb4d0">бит ${b}</text></g>`; }).join('') + `<text x="330" y="40" text-anchor="middle" font-size="22" font-weight="800" fill="#ffd166">= ${cnt}</text>`;
+    });
+  };
+  // Зуммер: колебания мембраны и звуковые волны
+  A.buzzer = (el) => {
+    const r = panel(el, sv(420, 220, BG(420, 220) + `<g transform="translate(60 110)"><g id="wv"></g><circle r="38" fill="#2c2825" stroke="#7f93b3" stroke-width="4"/><ellipse id="mb" rx="26" ry="3" cy="0" fill="#ffd166"/><text y="64" text-anchor="middle" font-size="11" fill="#9fb4d0">мембрана</text></g><g transform="translate(250 30)">${graphBox(150, 130)}<path id="bw" d="" stroke="#ffd166" stroke-width="2.5" fill="none"/><text x="75" y="120" text-anchor="middle" font-size="11" fill="#9fb4d0" id="bt"></text></g>`) + '<div class="ga-btns"><button class="btn primary" id="bs">🔊 Звук вкл/выкл</button></div>' + slider('bf', 'Частота, Гц', 200, 4000, 50, 1000) + '<div class="ga-cap">Внутри зуммера пластинка-мембрана. Электрический сигнал тянет её то вверх, то вниз, мембрана толкает воздух — получаются волны давления. Чем выше частота, тем выше тон. Громкость зависит от размаха колебаний.</div>');
+    let on = true, ph = 0, snd = 0, wv = $(r, '#wv'); wv.innerHTML = Array.from({ length: 5 }, () => '<circle fill="none" stroke="#52c5ff" stroke-width="2"/>').join('');
+    $(r, '#bs').onclick = () => { on = !on; };
+    return ticker((dt, t) => {
+      const f = +$(r, '#bf').value; $(r, '#bfv').textContent = f + ' Гц'; ph += dt * (3 + f / 160);
+      const a = on ? Math.sin(ph * 2) : 0; $(r, '#mb').setAttribute('cy', a * 10);
+      [...wv.children].forEach((c, i) => { const p = ((t * (0.5 + f / 4000) + i / 5) % 1); c.setAttribute('r', 40 + p * 90); c.setAttribute('opacity', on ? (1 - p) * 0.8 : 0); });
+      let d = ''; const cy = 65, cyc = 2 + f / 900; for (let x = 0; x <= 150; x += 3) d += (x ? 'L' : 'M') + x + ' ' + (cy - (on ? 40 : 0) * Math.sin(x / 150 * cyc * 2 * Math.PI - ph * 2)); $(r, '#bw').setAttribute('d', d);
+      $(r, '#bt').textContent = f < 600 ? 'низкий тон' : f < 2000 ? 'средний тон' : 'писк';
+      snd += dt; if (on && snd > 0.6 && root.Sound) { snd = 0; sfx('beep'); }
+    });
+  };
+  // Семисегментный индикатор
+  A.seg7 = (el) => {
+    const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
+    const P = { a: 'M44 16H96L88 28H52Z', b: 'M100 20L92 32V70L100 78L108 70V28Z', c: 'M100 82L92 90V128L100 136L108 128V86Z', d: 'M44 138H96L88 150H52Z', e: 'M40 82L48 90V128L40 136L32 128V86Z', f: 'M40 20L48 32V70L40 78L32 70V28Z', g: 'M44 76H96L88 88H52Z' };
+    const r = panel(el, sv(420, 230, BG(420, 230) + `<g id="sg" transform="translate(30 16) scale(.95)"></g><g transform="translate(200 24)"><rect width="190" height="170" rx="10" fill="#241e1a" stroke="#463f3a"/><text x="95" y="24" text-anchor="middle" font-size="12" fill="#9fb4d0">зажжённые сегменты</text><g id="sl"></g><text id="sd" x="95" y="160" text-anchor="middle" font-size="13" font-weight="700" fill="#ffd166"></text></g>`) + '<div class="ga-btns">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button class="btn inline" data-d="${d}">${d}</button>`).join('') + '</div>' + '<div class="ga-cap">Семь светодиодных палочек a–g (плюс точка) складываются в любую цифру. Нужно зажечь нужные сегменты — остальные оставить тёмными. Поэтому для одной цифры нужно 7 управляющих выводов, а для часов с четырьмя цифрами их мультиплексируют.</div>');
+    let d = 8; const draw = () => { const on = SEG[d]; $(r, '#sg').innerHTML = `<rect x="14" y="6" width="120" height="156" rx="12" fill="#0c0a09" stroke="#463f3a"/>` + Object.keys(P).map((k) => `<path d="${P[k]}" fill="${on.includes(k) ? '#ff4d3a' : '#2a1613'}" ${on.includes(k) ? 'filter="url(#ga-blur)"' : ''}/>`).join(''); $(r, '#sl').innerHTML = 'abcdefg'.split('').map((k, i) => { const x = 22 + i * 22; return `<circle cx="${x}" cy="62" r="9" fill="${on.includes(k) ? '#ff4d3a' : '#3a332d'}"/><text x="${x}" y="88" text-anchor="middle" font-size="11" fill="#9fb4d0">${k}</text>`; }).join(''); $(r, '#sd').textContent = 'цифра ' + d + ' — ' + on.length + ' сегм.'; };
+    r.querySelectorAll('[data-d]').forEach((b) => { b.onclick = () => { d = +b.dataset.d; draw(); sfx('tick'); }; }); draw();
+    return () => {};
+  };
+  // Светодиодная шкала
+  A.barled = (el) => {
+    const r = panel(el, sv(420, 230, BG(420, 230) + `<g id="bl" transform="translate(40 24)"></g><g transform="translate(250 24)"><rect width="140" height="130" rx="10" fill="#241e1a" stroke="#463f3a"/><text x="70" y="22" text-anchor="middle" font-size="12" fill="#9fb4d0">входное напряжение</text><text id="bv" x="70" y="60" text-anchor="middle" font-size="26" font-weight="800" fill="#ffd166"></text><text id="bn" x="70" y="92" text-anchor="middle" font-size="12" fill="#9fb4d0"></text></g>`) + slider('bu', 'Входное напряжение, В', 0, 10, 0.1, 4) + '<div class="ga-cap">Шкала — это 10 светодиодов в ряд. Каждый зажигается, когда вход перешагнул свой порог: чем выше напряжение, тем больше светодиодов горит. Так рисуют уровень звука, заряд батареи и громкость.</div>');
+    const C = ['#2bd36b', '#2bd36b', '#2bd36b', '#2bd36b', '#2bd36b', '#c8d32b', '#c8d32b', '#ffb02b', '#ff5a2b', '#ff3030'];
+    return ticker((dt, t) => {
+      const u = +$(r, '#bu').value; $(r, '#buv').textContent = f1(u, 1) + ' В'; const n = Math.floor(u + 1e-6); $(r, '#bv').textContent = f1(u, 1) + ' В'; $(r, '#bn').textContent = 'горит ' + n + ' из 10';
+      $(r, '#bl').innerHTML = C.map((c, i) => { const on = i < n; return `<rect x="${(i % 1) * 0}" y="${164 - i * 15}" width="70" height="11" rx="3" fill="${on ? c : '#2a2420'}" stroke="#463f3a"/>${on ? `<rect x="-6" y="${162 - i * 15}" width="82" height="15" rx="4" fill="${c}" opacity="${(0.18 + 0.05 * Math.sin(t * 5 + i)).toFixed(2)}"/>` : ''}<text x="82" y="${173 - i * 15}" font-size="9" fill="#9fb4d0">${i + 1} В</text>`; }).join('');
+    });
+  };
+
   root.GuideAnim = A;
   root.GuideAnim.NAMES = Object.keys(A);
 })(typeof window !== 'undefined' ? window : globalThis);

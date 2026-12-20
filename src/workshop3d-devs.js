@@ -68,7 +68,8 @@
   BP.flash = {
     // Тактический светодиодный фонарь (по образцу разнесённого чертежа): хвост → корпус → головка → безель.
     // Ось на высоте 44: головка (r=44) лежит на столе, корпус (r=30) стоит на ножках. Хвостовая крышка — «крышка» с 4 винтами.
-    zone: [440, 110], screws: [[-216, 76, -9], [-198, 76, -9], [-216, 76, 9], [-198, 76, 9]], board: { asm: [12, 25, 0], bs: 0.32 },
+    thread: { parts: ['cap', 'head'] }, // резьбовая разборка: хвост и голова откручиваются, винты держат только плату
+    zone: [440, 110], screws: [[-20, 29, -13], [44, 29, -13], [-20, 29, 13], [44, 29, 13]], board: { asm: [12, 25, 0], bs: 0.32 },
     parts: (() => {
       const A = 44, KN = 'repeating-linear-gradient(45deg,rgba(0,0,0,.42) 0 1px,transparent 1px 4px),repeating-linear-gradient(-45deg,rgba(0,0,0,.42) 0 1px,transparent 1px 4px)';
       const hr = (g, len, y) => { const w = node('w3o'); g.style.transform = `translate3d(0,${-y}px,0) rotateZ(-90deg) translate3d(0,${len / 2}px,0)`; w.appendChild(g); return w; };

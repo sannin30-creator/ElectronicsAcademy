@@ -310,6 +310,8 @@
     // скругление/фаски: простой round join у штриха даёт близкий вид
     return `<path d="${d}" stroke="#000" stroke-opacity=".35" stroke-width="${w + 4}" fill="none" stroke-linejoin="round" stroke-linecap="round" transform="translate(1 2)"/><path d="${d}" stroke="${col}" stroke-width="${w}" fill="none" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" stroke="#fff" stroke-opacity=".28" stroke-width="1.4" fill="none" stroke-linejoin="round" stroke-linecap="round" transform="translate(-1 -1.5)"/>`;
   }
+  // площадка без припоя: медное кольцо, пустое отверстие (вывод отпаян)
+  const padBare = (P, hint) => `<g pointer-events="none"><circle cx="${P.x}" cy="${P.y}" r="11" fill="url(#ra-pad)" stroke="#6b5a22" stroke-width="1"/><circle cx="${P.x}" cy="${P.y}" r="4.6" fill="#05070a"/>${hint ? `<circle cx="${P.x}" cy="${P.y}" r="15" fill="none" stroke="#ffb84a" stroke-width="1.6" stroke-dasharray="3 3" opacity=".8"/>` : ''}</g>`;
   const pad = (P, big) => `<g pointer-events="none"><circle cx="${P.x}" cy="${P.y}" r="${big ? 13 : 11}" fill="url(#ra-pad)" stroke="#6b5a22" stroke-width="1"/><circle cx="${P.x}" cy="${P.y}" r="4.6" fill="#05070a"/><ellipse cx="${P.x}" cy="${P.y - 3}" rx="8" ry="6" fill="url(#ra-solder)" opacity=".85"/><circle cx="${P.x}" cy="${P.y}" r="2.4" fill="#2b2f38"/></g>`;
   const silk = (p, ref, extra) => `<g pointer-events="none" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1.6"><rect x="${p.x - 46}" y="${p.y - 30}" width="92" height="60" rx="6" stroke-dasharray="${extra || '0'}"/></g><text x="${p.x - 44}" y="${p.y - 34}" font-size="12" font-weight="700" fill="#fff" opacity=".9" font-family="monospace" pointer-events="none">${esc(ref)}</text>`;
   const tpad = (P, name) => `<g pointer-events="none"><circle cx="${P.x}" cy="${P.y}" r="14" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.6"/><circle cx="${P.x}" cy="${P.y}" r="9" fill="url(#ra-pad)" stroke="#6b5a22"/><text x="${P.x + 16}" y="${P.y - 12}" font-size="12" font-weight="700" fill="#ffe36a" font-family="monospace" stroke="#000" stroke-opacity=".6" stroke-width=".5">${esc(name)}</text></g>`;
@@ -318,5 +320,5 @@
     return `<g pointer-events="none"><path d="M${P.x} ${P.y}L${P.x} ${P.y + 34}" stroke="#d9a441" stroke-width="5" stroke-linecap="round"/><rect x="${P.x - 22}" y="${P.y + 30}" width="44" height="22" rx="3" fill="#f2f2ee" stroke="#9aa0ac"/><g fill="#1b1f26"><rect x="${P.x - 16}" y="${P.y + 36}" width="8" height="10"/><rect x="${P.x - 4}" y="${P.y + 36}" width="8" height="10"/><rect x="${P.x + 8}" y="${P.y + 36}" width="8" height="10"/></g><text x="${P.x}" y="${P.y + 66}" text-anchor="middle" font-size="10" fill="#fff" opacity=".9" font-family="monospace">${esc(text)}</text></g>`;
   }
 
-  root.RepairArt = { exterior, pcbBase, trace, pad, silk, tpad, connector, DEFS, MASKS };
+  root.RepairArt = { exterior, pcbBase, trace, pad, padBare, silk, tpad, connector, DEFS, MASKS };
 })(typeof window !== 'undefined' ? window : globalThis);

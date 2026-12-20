@@ -39,7 +39,7 @@
     ov.innerHTML = '<div class="rp-box"><div class="rp-head"><h2>🔧 Мастерская</h2><span class="rp-chip" id="rpCoins"></span><span class="rp-chip" id="rpRank"></span><span class="rp-sp"></span><button class="btn inline rp-shopbtn" id="rpShopBtn">🛒 Запчасти <i id="rpStockN"></i></button><button class="btn inline" id="rpBack" hidden>← К заказам</button><button class="btn inline" id="rpClose">✕ Закрыть</button></div><div class="rp-body" id="rpBody"></div></div>';
     document.body.appendChild(ov); body = $('rpBody');
     $('rpShopBtn').onclick = () => { if (!busy) openShop(); }; $('rpClose').onclick = close; $('rpBack').onclick = () => { if (busy) return; stop(); view = 'orders'; job = null; render(); };
-    ov.addEventListener('click', onClick); ov.addEventListener('pointerdown', onPointerDown); ov.addEventListener('input', onInput);
+    ov.addEventListener('click', onClick); ov.addEventListener('pointerdown', (e) => { ironDown(e); if (!e.defaultPrevented) dragDown(e); if (!e.defaultPrevented) onPointerDown(e); }); ov.addEventListener('input', onInput);
   }
   function open() { if (!ov) build(); ov.hidden = false; document.body.classList.add('rp-open'); view = job ? 'bench' : 'orders'; render(); sfx('tick'); }
   function close() { if (!ov) return; ov.hidden = true; document.body.classList.remove('rp-open'); stop(); save(); }
@@ -134,7 +134,11 @@
   const linkedIds = () => { const s = new Set(); linkList().forEach((l) => { s.add(l.a); s.add(l.b); }); return [...s]; };
   const anyOff = () => linkList().some((l) => lnkOff[l.id]);
   const nameOf = (id) => { const q = seq().find((x) => x.id === id); return q ? q.t.toLowerCase() : id; };
-  function seedOpen() { lnkOff = {}; asmP = linkedIds(); asmN = asmP.length; }
+  // резьбовые приборы (фонарик): корпус откручивается без винтов, а винты держат плату; в 3D-режиме
+  const T3 = () => { const b = window.Workshop3DDevs && window.Workshop3DDevs.BP[devKey()]; return !!(b && b.thread && use3d && window.Workshop3D); };
+  const boardIds = () => dev.boards.map((_, k) => 'pcb' + k);
+  const freeable = (e) => linkList().filter((x) => x.a === e || x.b === e).every((x) => lnkOff[x.id]) && !(T3() && e.startsWith('pcb') && screwsIn > 0);
+  function seedOpen() { lnkOff = {}; asmP = T3() ? [...new Set(linkedIds().concat(boardIds()))] : linkedIds(); asmN = asmP.length; }
   const WIRE_SVG = '<svg viewBox="0 0 200 70" style="width:200px;height:70px"><rect x="8" y="30" width="22" height="14" rx="3" fill="#c8a050"/><path d="M30 37 C70 8 120 66 170 37" stroke="#d83a2e" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M170 37 L186 37" stroke="#d6dae2" stroke-width="3"/><circle cx="19" cy="37" r="5" fill="#9aa0aa"/><circle cx="190" cy="37" r="5" fill="#9aa0aa"/></svg>';
   const noteOf = (l) => { const f = R.linkFaultOf(job, l.id); return f ? 'Осмотр: ' + f.desc + '.' : 'Осмотр: контакт в порядке.'; };
   function toggleLink(id) {
@@ -143,7 +147,7 @@
     const verb = l.kind === 'ribbon' ? ['Шлейф отсоединён', 'Шлейф подключён'] : ['Провод отпаян', 'Провод припаян'];
     if (!lnkOff[id]) {
       lnkOff[id] = true; sfx(l.kind === 'ribbon' ? 'snap' : 'solder');
-      [l.a, l.b].forEach((e) => { if (asmP.includes(e) && linkList().filter((x) => x.a === e || x.b === e).every((x) => lnkOff[x.id])) asmP = asmP.filter((i) => i !== e); });
+      [l.a, l.b].forEach((e) => { if (asmP.includes(e) && freeable(e)) asmP = asmP.filter((i) => i !== e); });
       asmN = asmP.length; setMsg(verb[0] + '. ' + noteOf(l)); return render();
     }
     if (!asmP.includes(l.a) || !asmP.includes(l.b)) { setMsg('Сначала поставь на место: ' + [l.a, l.b].filter((e) => !asmP.includes(e)).map(nameOf).join(', ') + '.'); sfx('beep'); return render(); }
@@ -246,6 +250,20 @@
   }
   function screwClick(k) {
     const sq = seq();
+    if (T3()) {
+      if (!caseOpen) return;
+      if (asmN < sq.length - 1 && k < screwsIn) {
+        screwsIn--; sfx('screw');
+        if (screwsIn === 0) { asmP = asmP.filter((e) => !(e.startsWith('pcb') && freeable(e))); asmN = asmP.length; setMsg('Винты платы выкручены. ' + (asmP.some((e) => e.startsWith('pcb')) ? 'Плату держат провода: отпаяй их (кнопки «Соединения»).' : 'Плата свободна.')); }
+        else setMsg('Винтов платы осталось: ' + screwsIn);
+        return render();
+      }
+      if (asmN >= sq.length - 1 && k >= screwsIn) {
+        if (anyOff()) { setMsg('Сначала подключи шлейфы и припаяй провода — иначе прибор не заработает.'); sfx('beep'); return render(); }
+        screwsIn++; sfx('screw'); setMsg(screwsIn === 4 ? 'Плата закреплена. Закрути крышку.' : 'Винтов вкручено: ' + screwsIn); return render();
+      }
+      return;
+    }
     if (!caseOpen) { if (k >= screwsIn) return; screwsIn--; sfx('screw'); if (screwsIn === 0) { caseOpen = true; seedOpen(); sfx('snap'); setMsg('Корпус открыт. Детали разложены на коврике. Нажми на плату, чтобы осмотреть её.'); } else setMsg('Винтов осталось: ' + screwsIn); return render(); }
     if (asmN >= sq.length - 1 && k >= screwsIn && anyOff()) { setMsg('Сначала подключи шлейфы и припаяй провода — иначе прибор не заработает.'); sfx('beep'); return render(); }
     if (asmN >= sq.length - 1 && k >= screwsIn) { screwsIn++; sfx('screw'); if (screwsIn === 4) { caseOpen = false; inBoard = false; asmN = 0; asmP = []; job.opened = true; sfx('ok'); setMsg('Прибор собран. Включи и проверь, потом сдавай работу.'); } return render(); }
@@ -278,12 +296,17 @@
     const h = $('w3host'); if (!h || !job || !window.Workshop3D) return;
     if (!scene3d) scene3d = window.Workshop3D.create({
       sfx: (n) => sfx(n),
+      onTwist: () => {
+        if (!caseOpen) { caseOpen = true; seedOpen(); sfx('screw'); setMsg('Крышка откручена. Плата держится на винтах: выкрути их отвёрткой.'); return render(); }
+        if (asmN >= seq().length - 1 && screwsIn === 4 && !anyOff()) { caseOpen = false; inBoard = false; asmN = 0; asmP = []; job.opened = true; sfx('ok'); setMsg('Прибор собран. Включи и проверь, потом сдавай работу.'); return render(); }
+        setMsg('Сначала верни все детали, вкрути винты платы и подключи соединения.'); sfx('beep'); render();
+      },
       onScrew: (i) => { quiet = true; try { screwClick(i); } finally { quiet = false; } },
       onPlace: (id) => tryPlace(id),
       onLink: (id) => toggleLink(id),
       onShop: () => { if (!busy) openShop(); },
-      onLook: (k) => lookAt(k),
-      onPart: (idx, k) => { board = k; inBoard = true; popup = idx; sfx('tick'); render(); },
+      onLook: (k) => { if (T3() && screwsIn > 0) { setMsg('Плата прикручена: сначала выкрути винты платы.'); sfx('beep'); return render(); } return lookAt(k); },
+      onPart: (idx, k) => { if (T3() && screwsIn > 0) { setMsg('Плата прикручена: сначала выкрути винты платы.'); sfx('beep'); return render(); } board = k; inBoard = true; popup = idx; sfx('tick'); render(); },
       onFlat: () => { use3d = false; try { localStorage.setItem('ea_rp3d', '0'); } catch (e) { /* ok */ } render(); }
     });
     scene3d.start(); scene3d.attach(h); scene3d.sync(w3Data());
@@ -295,7 +318,7 @@
     let tabs = '';
     if (dev.boards.length > 1) tabs = '<div class="rp-tabs">' + dev.boards.map((n, k) => { const ok = boardOk(k); return `<button class="btn inline${k === board ? ' on' : ''}" data-act="board" data-k="${k}">${esc(n)} <span class="rp-dot ${ok === null ? '' : ok ? 'g' : 'r'}"></span></button>`; }).join('') + '<button class="btn inline" data-act="bcheck">🔍 Тест платы (−🪙 10)</button></div>';
     const TOOLS = [['meter', '📟', 'Мультиметр'], ['loupe', '🔍', 'Лупа'], ['iron', '🔥', 'Паяльник'], ['tweez', '🧲', 'Пинцет']];
-    const THINT = { meter: 'Мультиметр: нажимай на выводы деталей (V — напряжение, Ω — сопротивление).', loupe: 'Лупа: видны трещины пайки, окисление и повреждения. Нажми на деталь, чтобы рассмотреть.', iron: 'Паяльник: нажми на деталь, чтобы перепаять её выводы.', tweez: 'Пинцет: нажми на деталь, чтобы прочитать её маркировку. Менять детали — через меню детали.' };
+    const THINT = { meter: 'Мультиметр: нажимай на выводы деталей (V — напряжение, Ω — сопротивление).', loupe: 'Лупа: видны трещины пайки, окисление и повреждения. Нажми на деталь, чтобы рассмотреть.', iron: 'Паяльник: прижми жало к выводу (палец или мышь) и держи, пока не расплавится припой. Потом сразу убери — перегрев вредит деталям.', tweez: 'Пинцет: нажми на деталь — маркировка. Деталь с отпаянными выводами можно тянуть по плате или снять.' };
     tabs = '<div class="rp-belt">' + TOOLS.map((x) => `<button class="rp-bt${tool === x[0] ? ' on' : ''}" data-act="tool" data-t="${x[0]}"><i>${x[1]}</i><small>${x[2]}</small></button>`).join('') + `<span class="rp-bhint">${THINT[tool]}</span></div>` + tabs;
     const mine = new Set(bItems());
     const it = (idx) => ({ id: idx + 1, type: dtype(idx), x: dev.items[idx][2], y: dev.items[idx][3], flip: false, ...(window.Solver.TYPES[dtype(idx)].defaults), ...dev.items[idx][1], ...(job.props[idx] || {}), ...(idx === dev.power ? { on: job.powered } : {}), ...(job.env[idx] || {}) });
@@ -311,18 +334,23 @@
       return RepairArt.connector(P, 'J → ' + dev.boards[(dev.items[to][4] ? dev.items[to][4].b : 0)]);
     };
     dev.wires.forEach((w) => { svg += wire(w); });
-    bItems().forEach((idx) => { const p = it(idx); for (let i = 0; i < pinCount(idx); i++) svg += RepairArt.pad(EA.pinPos(p, i)); });
+    bItems().forEach((idx) => { const p = it(idx); for (let i = 0; i < pinCount(idx); i++) svg += R.pinOff(job, idx, i) ? RepairArt.padBare(EA.pinPos(p, i), tool === 'loupe') : RepairArt.pad(EA.pinPos(p, i)); });
     bItems().forEach((idx) => {
+      const jt = R.jointOf(job, idx), home = it(idx);
+      if (jt && jt.gone) { svg += `<g pointer-events="none" opacity=".55"><rect x="${home.x - 30}" y="${home.y - 22}" width="60" height="44" rx="8" fill="none" stroke="#ffb84a" stroke-width="2" stroke-dasharray="5 4"/><text x="${home.x}" y="${home.y + 4}" text-anchor="middle" font-size="10" fill="#ffd9a0">${refOf(idx)} · снята</text></g>`; for (let i = 0; i < pinCount(idx); i++) { const P = EA.pinPos(home, i); svg += `<circle data-act="pin" data-i="${idx}" data-p="${i}" cx="${P.x}" cy="${P.y}" r="17" fill="transparent" style="cursor:pointer"/>`; } svg += `<rect data-act="part" data-i="${idx}" x="${home.x - 30}" y="${home.y - 22}" width="60" height="44" fill="transparent" style="cursor:pointer"/>`; return; }
+      const dxy = jt && (jt.dx || jt.dy) ? ` transform="translate(${jt.dx} ${jt.dy})"` : '';
       const p = it(idx), f = R.activeFault(job, idx);
       let c = R.compOf(dev, job, idx, res); c = { ...c };
-      if (f && f.clue === 'burnt') c.burnt = true;
+      if ((f && f.clue === 'burnt') || (jt && jt.dead)) c.burnt = true;
       let g = EA.partG({ ...p, ref: refOf(idx) }, c);
       if (f && f.clue === 'cracked' && tool === 'loupe') g += `<path transform="translate(${p.x} ${p.y})" d="M-14-12L-4-2L-12 4L2 14" stroke="#ffffff" stroke-width="2" fill="none" opacity=".8"/>`;
       if (f && f.clue === 'oxid' && tool === 'loupe') g += `<g transform="translate(${p.x} ${p.y})" fill="#5dd6a8" opacity=".85"><circle cx="-8" cy="-6" r="3"/><circle cx="6" cy="4" r="4"/><circle cx="-2" cy="9" r="2.5"/><circle cx="10" cy="-8" r="2"/></g>`;
+      if (f && f.clue === 'lifted' && tool === 'loupe') { const P = EA.pinPos(p, f.pin || 0); g += `<g transform="translate(${P.x - p.x} ${P.y - p.y})"><path d="M-9 -2L0 -10L9 -2" stroke="#ff7a3a" stroke-width="2.5" fill="none"/><text y="-14" text-anchor="middle" font-size="9" fill="#ffb78a">отошёл</text></g>`; }
       if (f && f.clue === 'cold' && tool === 'loupe') for (let i = 0; i < pinCount(idx); i++) { const P = EA.pinPos(p, i); g += `<g transform="translate(${P.x - p.x} ${P.y - p.y})"><circle r="11" fill="none" stroke="#b8b8b8" stroke-width="2.5" stroke-dasharray="4 3" opacity=".85"/><path d="M-7 -4L0 1L6 -7" stroke="#222222" stroke-width="1.4" fill="none"/></g>`; }
       if (f && f.clue === 'bulged' && tool === 'loupe') g += `<g transform="translate(${p.x} ${p.y})"><ellipse cx="0" cy="-12" rx="9" ry="5" fill="#b9885a" opacity=".9"/></g>`;
       if (tool === 'loupe' && f && f.clue !== 'none') g += `<ellipse cx="${0}" cy="0" rx="46" ry="34" transform="translate(${p.x} ${p.y})" fill="none" stroke="#ffb84a" stroke-width="3" stroke-dasharray="6 4" class="rp-lring"/>`;
-      svg += RepairArt.silk(p, refOf(idx)) + `<g class="rp-part" data-act="part" data-i="${idx}" style="cursor:pointer"><g filter="url(#ra-pds)">${g}</g><rect x="${p.x - 40}" y="${p.y - 34}" width="80" height="68" fill="transparent"/></g>`;
+      svg += RepairArt.silk(p, refOf(idx)) + `<g class="rp-part${R.isLoose(job, idx, pinCount(idx)) ? ' loose' : ''}" data-act="part" data-i="${idx}" data-loose="${R.isLoose(job, idx, pinCount(idx)) ? 1 : 0}"${dxy} style="cursor:${R.isLoose(job, idx, pinCount(idx)) ? 'grab' : 'pointer'}"><g filter="url(#ra-pds)">${g}</g><rect x="${p.x - 40}" y="${p.y - 34}" width="80" height="68" fill="transparent"/></g>`;
+      if (R.unsoldered(job, idx) && tool === 'loupe') { for (let i = 0; i < pinCount(idx); i++) if (R.pinOff(job, idx, i)) { const P = EA.pinPos(p, i); svg += `<g pointer-events="none"><circle cx="${P.x}" cy="${P.y}" r="14" fill="none" stroke="#ff7a3a" stroke-width="2.5"/><text x="${P.x}" y="${P.y - 18}" text-anchor="middle" font-size="9" fill="#ffb78a">не припаян</text></g>`; } }
       for (let i = 0; i < pinCount(idx); i++) {
         const P = EA.pinPos(p, i), isR = probe.red && probe.red[0] === idx && probe.red[1] === i, isB = probe.black && probe.black[0] === idx && probe.black[1] === i, isF = first && first[0] === idx && first[1] === i;
         svg += `<circle class="rp-pin${isR || isF ? ' red' : ''}${isB ? ' blk' : ''}" cx="${P.x}" cy="${P.y}" r="${isR || isB || isF ? 10 : 8}"/><circle data-act="pin" data-i="${idx}" data-p="${i}" cx="${P.x}" cy="${P.y}" r="17" fill="transparent" style="cursor:pointer"/>`;
@@ -350,6 +378,15 @@
     if (!job.checked || !job.checked[k]) return null;
     return !job.faults.some((f) => !f.fixed && (dev.items[f.i][4] ? dev.items[f.i][4].b : 0) === k);
   }
+  const jtState = (idx) => { const j = R.jointOf(job, idx); return !j ? 'ok' : j.gone ? 'gone' : R.isLoose(job, idx, pinCount(idx)) ? 'loose' : R.unsoldered(job, idx) ? 'part' : 'ok'; };
+  function solderBtns(idx) {
+    const st2 = jtState(idx), n = pinCount(idx), j = R.jointOf(job, idx); let o = '';
+    if (st2 === 'gone') o += `<button class="btn inline" data-act="putback" data-i="${idx}">↩ Положить старую деталь обратно</button>`;
+    else if (st2 === 'loose') o += `<button class="btn inline" data-act="takeoff" data-i="${idx}">📤 Снять деталь с платы</button>`;
+    else if (st2 === 'part') { let c = 0; for (let i = 0; i < n; i++) if (R.pinOff(job, idx, i)) c++; o += `<p class="rp-small">🔥 Не припаяно выводов: ${c} из ${n}. Прижми жало к каждому и дождись, пока расплавится припой.</p>`; }
+    else o += '<p class="rp-small">🔥 Выводы припаяны. Чтобы перепаять или снять деталь — отпаяй вывод паяльником.</p>';
+    return o;
+  }
   function partPopup(idx) {
     const f = R.activeFault(job, idx), cur = { ...R.nominal(dev, idx), ...(job.props[idx] || {}) };
     const clues = { cold: 'Вокруг выводов тусклая пайка с кольцевой трещиной — контакт ненадёжный.', burnt: 'Корпус почернел, пахнет гарью.', cracked: 'На корпусе трещина.', oxid: 'Выводы покрыты зелёным налётом.', torn: 'Медная дорожка у вывода оторвана и висит. Склеить её нельзя: нужна перемычка из провода.', wire: 'Провод у пайки перетёрт: жила лопнула внутри изоляции. Надо перепаять.', bulged: 'Корпус вздулся.', none: 'Внешне деталь выглядит нормально.' };
@@ -357,7 +394,7 @@
     const val = cur.value !== undefined ? ' · номинал ' + cur.value : '';
     let h = `<div class="rp-pop"><div class="rp-pophead"><b>${refOf(idx)}</b> · ${esc(window.Solver.TYPES[dtype(idx)].name)}${val}<button class="btn inline" data-act="popx">✕</button></div>`;
     h += `<div class="rp-svg">${EA.partSvg(dtype(idx), cur, 'real', R.compOf(dev, job, idx, res))}</div>`;
-    h += `<p>${f ? esc(clues[f.clue] || clues.none) : esc(clues.none)}</p><button class="btn inline" data-act="resold" data-i="${idx}">🔥 Перепаять выводы (бесплатно)</button><button class="btn inline" data-act="jump" data-i="${idx}">🧵 Поставить перемычку</button><button class="btn inline" data-act="info" data-i="${idx}">📖 Что это за деталь?</button><p class="rp-small">Склад запчастей — выбери деталь и впаяй её (нет в наличии — купи сразу или зайди в 🛒 магазин):</p><div class="rp-opts rp-drawer">`;
+    h += `<p>${f ? esc(clues[f.clue] || clues.none) : esc(clues.none)}</p>${solderBtns(idx)}<button class="btn inline" data-act="jump" data-i="${idx}">🧵 Поставить перемычку</button><button class="btn inline" data-act="info" data-i="${idx}">📖 Что это за деталь?</button><p class="rp-small">${jtState(idx) === 'gone' ? 'Деталь снята. Выбери новую из ящика — она встанет на площадки, потом припаяй все выводы:' : 'Чтобы заменить деталь, сначала отпаяй все её выводы паяльником и сними её. Склад запчастей (нет в наличии — купи или зайди в 🛒 магазин):'}</p><div class="rp-opts rp-drawer">`;
     R.options(dev, idx).forEach((o, k) => { const pr = { ...R.nominal(dev, idx), ...o.props }, key = R.partKey(dev, idx, o), n = stockOf(key); h += `<button class="rp-pcard${n ? '' : ' nostock'}" data-act="${n ? 'repl' : 'buyrepl'}" data-i="${idx}" data-k="${k}"><span class="rp-pimg">${EA.partSvg(dtype(idx), pr, 'real', null)}</span><b>${esc(o.label)}</b><small>${n ? 'на складе: ' + n : 'нет · купить ' + money(o.price)}</small></button>`; });
     return h + '</div></div>';
   }
@@ -420,16 +457,22 @@
   }
   function replacePart(idx, k) {
     if (busy) return; const opt = R.options(dev, idx)[k]; if (!opt) return;
-    popup = null;
+    const j = R.jointOf(job, idx);
+    if (!j || !j.gone) { setMsg('Сначала отпаяй все выводы детали ' + refOf(idx) + ' паяльником 🔥 и сними её с платы (нажми на деталь пинцетом 🧲).'); sfx('bad'); return render(); }
     const pkey = R.partKey(dev, idx, opt); if (stockOf(pkey) < 1) { setMsg('Такой детали нет на складе. Купи её в магазине.'); sfx('bad'); return render(); }
-    solderGame(idx, 'replace', { ...R.nominal(dev, idx), ...opt.props }, () => {
-      const wasPow = job.powered; job.powered = false;
-      st.stock[pkey] = Math.max(0, stockOf(pkey) - 1); save();
-      const r = R.replace(dev, job, idx, { ...opt, price: 0 }); simNow();
-      busy = false; probe = { red: null, black: null }; first = null; reading = null;
-      setMsg(r.fixed ? '🔧 Деталь ' + refOf(idx) + ' заменена. Включи прибор и проверь.' : '⚠ ' + refOf(idx) + ' была исправна — запчасть потрачена зря.');
-      sfx(r.fixed ? 'ok' : 'bad'); if (wasPow) logs.push('Прибор отключён на время ремонта'); render();
-    });
+    st.stock[pkey] = Math.max(0, stockOf(pkey) - 1); save(); popup = null;
+    R.placePart(dev, job, idx, { ...opt, price: 0, key: pkey }, pinCount(idx)); job.powered = false; simNow(); probe = { red: null, black: null }; first = null; reading = null;
+    setMsg('Новая деталь ' + refOf(idx) + ' лежит на площадках. Припаяй паяльником 🔥 все ' + pinCount(idx) + ' вывода.'); sfx('snap'); render();
+  }
+  function takeOff(idx) {
+    const j = R.jointOf(job, idx), fresh = j && j.fresh; const r = R.removePart(dev, job, idx, pinCount(idx));
+    if (!r.ok) { setMsg('Деталь ещё держится на пайке: отпаяй все выводы.'); sfx('bad'); return render(); }
+    if (fresh && fresh.key) { st.stock[fresh.key] = stockOf(fresh.key) + 1; save(); }
+    j.fresh = null; sfx('tweezers'); popup = idx; setMsg(refOf(idx) + ' снята с платы.' + (fresh ? ' Новая деталь вернулась в ящик.' : '')); render();
+  }
+  function putBack(idx) {
+    const j = R.jointOf(job, idx); if (j && j.dead) { setMsg('Эта деталь погибла, класть её обратно бессмысленно. Поставь новую из ящика.'); sfx('bad'); return render(); }
+    R.putBack(dev, job, idx, pinCount(idx)); sfx('snap'); popup = null; setMsg('Старая деталь снова на площадках. Припаяй выводы.'); render();
   }
   function resoldPart(idx) {
     if (busy) return; popup = null;
@@ -438,6 +481,90 @@
       setMsg(r.fixed ? '🔥 Пайка ' + refOf(idx) + ' восстановлена. Включи прибор и проверь.' : 'Пайка ' + refOf(idx) + ' была нормальной — зря грели. Ищи дальше.'); sfx(r.fixed ? 'ok' : 'bad'); render();
     });
   }
+  // ---------- паяльник: навести жало на вывод и ждать, пока расплавится припой ----------
+  // нагрев идёт, пока палец/мышь на выводе. ~1,4 с — припой плавится (вывод отпаивается или припаивается),
+  // дальше нужно убрать жало: у нежных деталей перегрев убивает деталь, у остальных обгорает площадка.
+  let iron = null;
+  const MELT = 55, OVER_SOFT = 135;
+  function ironDown(e) {
+    const c = e.target.closest && e.target.closest('[data-act="pin"]'); if (!c || tool !== 'iron' || !job || busy || view !== 'bench') return;
+    const idx = +c.dataset.i, pin = +c.dataset.p, svgEl = ov.querySelector('#rpBoard'); if (!svgEl) return;
+    e.preventDefault(); e.stopPropagation();
+    const j = R.jointOf(job, idx), n = pinCount(idx), off = R.pinOff(job, idx, pin);
+    if (j && j.gone) { setMsg('Здесь нет детали: ' + refOf(idx) + ' снята с платы. Поставь деталь на площадки (пинцет → нажми на место).'); sfx('bad'); return render(); }
+    if (off && j && (j.dx || j.dy)) { setMsg('Деталь лежит не на своих площадках. Подвинь её пинцетом на место.'); sfx('bad'); return render(); }
+    const pos = EA.pinPos({ id: idx + 1, type: dtype(idx), x: dev.items[idx][2], y: dev.items[idx][3], flip: false, ...(dev.items[idx][1] || {}) }, pin);
+    const NS = 'http://www.w3.org/2000/svg', g = document.createElementNS(NS, 'g'); g.setAttribute('id', 'rpIron'); g.setAttribute('pointer-events', 'none');
+    g.innerHTML = '<circle class="ir-ring" r="17" fill="rgba(255,120,40,.08)" stroke="#ff9a3a" stroke-width="3" stroke-dasharray="0 200" transform="rotate(-90)"/><circle class="ir-melt" r="7" fill="#e8ecf2" opacity="0"/>'
+      + '<g class="ir-tool" transform="translate(4 -8) rotate(35)"><rect x="-3" y="-70" width="6" height="64" rx="3" fill="#3a3f4a"/><rect x="-5" y="-110" width="10" height="42" rx="4" fill="#d96a2b"/><path d="M-2.5 -6L0 6L2.5 -6Z" fill="#c9ccd4"/><rect x="-1.5" y="-6" width="3" height="3" fill="#ff6a2a" class="ir-tip"/></g>'
+      + '<text class="ir-txt" y="-26" text-anchor="middle" font-size="11" font-weight="700" fill="#ffd9a0" stroke="#000" stroke-width=".4">греется…</text>';
+    g.setAttribute('transform', 'translate(' + pos.x + ' ' + pos.y + ')'); svgEl.appendChild(g);
+    iron = { idx, pin, n, off, heat: 0, melted: false, last: 0, snd: 0, g, over: R.burstWord(dtype(idx)) ? 100 : OVER_SOFT, raf: 0, pid: e.pointerId, done: false };
+    sfx('iron'); iron.raf = requestAnimationFrame(ironTick);
+  }
+  function ironTick(t) {
+    const q = iron; if (!q || q.done) return;
+    const dt = Math.min(0.1, (t - (q.last || t)) / 1000); q.last = t; q.heat += dt * 40;
+    const ring = q.g.querySelector('.ir-ring'), txt = q.g.querySelector('.ir-txt'), tip = q.g.querySelector('.ir-tip');
+    const k = Math.min(1, q.heat / q.over), len = (2 * Math.PI * 17) * k;
+    ring.setAttribute('stroke-dasharray', len.toFixed(1) + ' 200'); ring.setAttribute('stroke', q.heat < MELT ? '#ffb84a' : q.heat < q.over - 25 ? '#7fe08a' : '#ff4d4d');
+    if (tip) tip.setAttribute('fill', q.heat < MELT ? '#ff6a2a' : '#ffd37a');
+    if (t - q.snd > 420) { q.snd = t; sfx('solder'); }
+    if (!q.melted && q.heat >= MELT) {
+      q.melted = true; const m = q.g.querySelector('.ir-melt'); m.setAttribute('opacity', '.95'); sfx('pop');
+      if (!q.off) { R.desolderPin(dev, job, q.idx, q.pin); setMsg(refOf(q.idx) + ': припой расплавлен — вывод ' + (q.pin + 1) + ' отпаян. Убери жало.'); q.act = 'desolder'; }
+      else { const r = R.solderPin(dev, job, q.idx, q.pin, q.n); q.res = r; setMsg(refOf(q.idx) + ': вывод ' + (q.pin + 1) + ' припаян. Убери жало.' + (r.all ? '' : ' Остальные выводы тоже нужно припаять.')); q.act = 'solder'; }
+      job.powered = false; simNow(); probe = { red: null, black: null }; first = null; reading = null;
+    }
+    txt.textContent = q.heat < MELT ? 'греется… ' + Math.round(q.heat / MELT * 100) + '%' : q.heat < q.over - 25 ? 'расплавлено — убирай!' : '⚠ перегрев!';
+    if (q.heat >= q.over) return ironBurn();
+    q.raf = requestAnimationFrame(ironTick);
+  }
+  function ironUp() {
+    const q = iron; if (!q || q.done) return; q.done = true; cancelAnimationFrame(q.raf); iron = null;
+    if (!q.melted) { setMsg('Припой не успел расплавиться: жало нужно держать на выводе дольше.'); sfx('bad'); }
+    else {
+      sfx('ok');
+      if (q.act === 'solder' && q.res) {
+        if (q.res.replaced) {
+          const r = q.res.replaced; setMsg(r.fixed ? '🔧 ' + refOf(q.idx) + ' впаяна, все выводы на месте. Включи прибор и проверь.' : '⚠ ' + refOf(q.idx) + ' была исправна — запчасть потрачена зря.'); sfx(r.fixed ? 'ok' : 'bad');
+        } else if (q.res.fixed) { setMsg('✔ Контакт ' + refOf(q.idx) + ' восстановлен: вывод снова припаян к площадке. Включи прибор и проверь.'); sfx('ok'); }
+      }
+    }
+    render();
+  }
+  function ironBurn() {
+    const q = iron; if (!q) return; q.done = true; cancelAnimationFrame(q.raf); iron = null;
+    const r = R.overheat(dev, job, q.idx); job.powered = false; simNow(); probe = { red: null, black: null }; first = null; reading = null; sfx('pop');
+    try { const b = q.g.getBoundingClientRect(); if (window.FX) FX.smoke(b.left + b.width / 2, b.top + b.height / 2); } catch (x) { /* ok */ }
+    if (r.burst) { sfx('bad'); setMsg('💥 ' + refOf(q.idx) + ' ' + r.word + ' от перегрева! Деталь погибла. Площадка обгорела, −🪙 5. Выпаяй остатки и поставь новую деталь из ящика.'); const bx = ov.querySelector('.rp-boardwrap'); if (bx) { bx.classList.remove('shake'); void bx.offsetWidth; bx.classList.add('shake'); } }
+    else setMsg('🔥 Перегрев: площадка у ' + refOf(q.idx) + ' обгорела, −🪙 5. Жало нужно убирать сразу, как только припой расплавился.');
+    render();
+  }
+  // пинцет: деталь с отпаянными выводами можно двигать по плате; у платы её можно снять
+  let drag = null;
+  function dragDown(e) {
+    const g = e.target.closest && e.target.closest('.rp-part[data-loose="1"]'); if (!g || tool !== 'tweez' || !job || busy || view !== 'bench') return;
+    const svgEl = ov.querySelector('#rpBoard'); if (!svgEl) return; const idx = +g.dataset.i, j = R.jointOf(job, idx); if (!j) return;
+    e.preventDefault(); e.stopPropagation();
+    const m = svgEl.getScreenCTM(), sc = m ? m.a : 1;
+    drag = { idx, g, x0: e.clientX, y0: e.clientY, dx0: j.dx || 0, dy0: j.dy || 0, sc, moved: false, pid: e.pointerId };
+    g.classList.add('lift'); sfx('tweezers');
+  }
+  function dragMove(e) {
+    if (!drag || e.pointerId !== drag.pid) return; const dx = (e.clientX - drag.x0) / drag.sc, dy = (e.clientY - drag.y0) / drag.sc;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return; drag.moved = true; const j = R.jointOf(job, drag.idx); j.dx = Math.max(-420, Math.min(420, drag.dx0 + dx)); j.dy = Math.max(-300, Math.min(300, drag.dy0 + dy));
+    drag.g.setAttribute('transform', 'translate(' + j.dx.toFixed(1) + ' ' + j.dy.toFixed(1) + ')'); e.preventDefault();
+  }
+  function dragUp(e) {
+    if (!drag || (e && e.pointerId !== drag.pid)) return; const d = drag; drag = null; d.g.classList.remove('lift');
+    const j = R.jointOf(job, d.idx);
+    if (!d.moved) { popup = d.idx; sfx('tick'); return render(); }
+    if (Math.hypot(j.dx, j.dy) < 34) { j.dx = 0; j.dy = 0; sfx('snap'); setMsg(refOf(d.idx) + ' лёг на свои площадки. Припаяй выводы паяльником.'); }
+    else { sfx('tweezers'); setMsg(refOf(d.idx) + ' лежит на плате не на месте. Верни её на площадки или сними с платы (нажми на деталь).'); }
+    render();
+  }
+  window.addEventListener('pointerup', (e) => { ironUp(); dragUp(e); }); window.addEventListener('pointercancel', (e) => { ironUp(); dragUp(e); }); window.addEventListener('pointermove', dragMove, { passive: false });
   // мини-игра «паяльник»: держи площадку, пока нагрев в зелёной зоне, и отпусти
   function solderGame(idx, mode, newProps, done, opt) {
     busy = true; const n = opt ? opt.n : pinCount(idx), phases = mode === 'replace' ? ['desolder', 'solder'] : ['reflow'];
@@ -513,12 +640,14 @@
     if (a === 'bcheck') { job.checked = job.checked || {}; if (!job.checked[board]) { job.checked[board] = true; job.hints += 0; job.spent += 10; } sfx('beep'); const ok = boardOk(board); setMsg(ok ? '✅ Плата «' + dev.boards[board] + '» работает исправно.' : '❌ На плате «' + dev.boards[board] + '» есть неисправность.'); return render(); }
     if (a === 'board') { board = +t.dataset.k; popup = null; sfx('tick'); return render(); }
     if (a === 'mode') { mode = t.dataset.m; probe = { red: null, black: null }; first = null; reading = null; return render(); }
+    if (a === 'pin' && tool === 'iron') { e.stopPropagation(); return; }
     if (a === 'pin') { e.stopPropagation(); return pinClick(+t.dataset.i, +t.dataset.p); }
-    if (a === 'tool') { tool = t.dataset.t; sfx({ meter: 'probe', loupe: 'loupe', iron: 'iron', tweez: 'tweezers' }[tool]); setMsg({ meter: 'Мультиметр в руке: нажимай на выводы.', loupe: 'Лупа: ищи трещины пайки и окисление (оранжевая рамка — деталь с видимым дефектом).', iron: 'Паяльник нагрет. Нажми на деталь, чтобы перепаять выводы.', tweez: 'Пинцет: нажми на деталь, чтобы прочитать маркировку.' }[tool]); return render(); }
+    if (a === 'tool') { tool = t.dataset.t; sfx({ meter: 'probe', loupe: 'loupe', iron: 'iron', tweez: 'tweezers' }[tool]); setMsg({ meter: 'Мультиметр в руке: нажимай на выводы.', loupe: 'Лупа: ищи трещины пайки и окисление (оранжевая рамка — деталь с видимым дефектом).', iron: 'Паяльник нагрет. Прижми жало к выводу и держи, пока припой не расплавится.', tweez: 'Пинцет: нажми на деталь — маркировка. Деталь без пайки можно двигать.' }[tool]); return render(); }
     if (a === 'part') {
       const idx = +t.dataset.i;
       if (tool === 'loupe') { const f = R.activeFault(job, idx); sfx('loupe'); setMsg(refOf(idx) + ' под лупой: ' + (f && f.clue !== 'none' ? ({ cold: 'тусклая пайка с кольцевой трещиной вокруг вывода.', burnt: 'корпус почернел, обуглен.', oxid: 'контакты в зелёном окисле.', cracked: 'на корпусе трещина.', torn: 'дорожка оторвана, виден голый край фольги.', wire: 'жила провода перетёрта у пайки.', bulged: 'корпус вздулся.' }[f.clue] || 'видимых повреждений нет.') : 'видимых повреждений нет.')); return render(); }
-      if (tool === 'iron') return resoldPart(idx);
+      if (tool === 'iron') { setMsg('Жало нужно навести на вывод детали (кружок у ножки) и подержать.'); sfx('tick'); return render(); }
+      if (tool === 'tweez' && R.isLoose(job, idx, pinCount(idx))) return;
       if (tool === 'tweez') { sfx('tweezers'); setMsg(refOf(idx) + ': ' + markOf(idx)); return render(); }
       popup = idx; sfx('tick'); return render();
     }
@@ -526,7 +655,8 @@
     if (a === 'learn') { if (window.Library) window.Library.open('comp', t.dataset.ty); return; }
     if (a === 'popx') { popup = null; return render(); }
     if (a === 'repl') return replacePart(+t.dataset.i, +t.dataset.k);
-    if (a === 'resold') return resoldPart(+t.dataset.i);
+    if (a === 'takeoff') return takeOff(+t.dataset.i);
+    if (a === 'putback') return putBack(+t.dataset.i);
     if (a === 'jump') { const i = +t.dataset.i, r = R.jumper(dev, job, i); sfx('solder'); job.powered = false; simNow(); setMsg(r.fixed ? refOf(i) + ': перемычка припаяна, связь восстановлена.' : 'Здесь дорожка цела, перемычка не нужна.'); popup = null; return render(); }
     if (a === 'submit') return submit();
     if (a === 'hint') {
@@ -557,6 +687,6 @@
   const _render = render; render = function () { _render(); if (view === 'bench') { afterRender(); startLoop(); } };
 
   const xp = () => ({ now: Object.values(st.done).reduce((a, d) => a + 20 + 10 * (d.stars || 0), 0), max: R.ORDERS.length * 50 });
-  window.Repair = { open, close, state: () => st, orders: () => R.ORDERS.length, xp, count: doneCount };
+  window.Repair = { grab: (el) => !!(job && (tool === 'iron' ? el.closest('[data-act="pin"]') : tool === 'tweez' ? el.closest('.rp-part[data-loose="1"]') : null)), open, close, state: () => st, orders: () => R.ORDERS.length, xp, count: doneCount };
   const btn = $('repairBtn'); if (btn) btn.onclick = open;
 })();

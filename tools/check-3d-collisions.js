@@ -17,7 +17,7 @@ const { chromium } = require('playwright');
     if (open) { await p.click('[data-w3b="all"]'); await p.waitForTimeout(11000); }
     await p.addStyleTag({content:'.w3-cam *{transition:none!important;animation:none!important}'}); await p.waitForTimeout(300);
     const res = await p.evaluate(([MIN])=>{
-      const S = Workshop3D.last.state; const out = { sunk: [], hit: [] };
+      const S = Workshop3D.last.state; const out = { sunk: [], hit: [] }; Object.keys(S.P).forEach((id)=>{ if (S.P[id].el) S.P[id].el.style.display=''; }); /* платы при закрытом корпусе скрыты ради скорости */
       const pm = (e)=>{ const t=getComputedStyle(e).transform; return t==='none'?new DOMMatrix():new DOMMatrix(t); };
       const prims = [];
       Object.keys(S.P).forEach((id)=>{ if (/^(stock|driver|tray|mug|scr\d|shadow)/.test(id)) return; const root = S.P[id].el;

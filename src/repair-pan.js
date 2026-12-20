@@ -53,6 +53,7 @@
     const ptr = new Map(); let g = null;
     wrap.addEventListener('pointerdown', (e) => {
       if (e.target.closest('.rpz-ctl')) return;
+      if (window.Repair && Repair.grab && Repair.grab(e.target)) return;
       ptr.set(e.pointerId, [e.clientX, e.clientY]);
       try { wrap.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
       g = { sx: e.clientX, sy: e.clientY, x0: S.x, y0: S.y, moved: false, d0: 0, k0: S.k };

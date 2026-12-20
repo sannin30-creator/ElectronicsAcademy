@@ -26,6 +26,12 @@
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
   // ---------- примитивы ----------
+  // детализация: чем меньше радиус, тем меньше граней у цилиндра/конуса; на сенсорных и слабых устройствах ещё меньше.
+  // Каждая грань = отдельный слой для композитора, поэтому лишние грани сильно нагружают видеокарту.
+  // LOD: 0 — полная, 1 — облегчённая (сенсорные/слабые устройства), 2 — минимальная. Выбирается ещё и автоматически по частоте кадров.
+  let LOD = (() => { try { return (matchMedia('(pointer:coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4) ? 1 : 0; } catch (e) { return 0; } })();
+  const CAPS = [[8, 10, 14, 20], [6, 8, 10, 14], [5, 6, 8, 10]];
+  const segs = (r, n) => { const c = CAPS[Math.min(2, LOD)], cap = r < 3 ? c[0] : r < 8 ? c[1] : r < 20 ? c[2] : c[3]; return Math.max(5, Math.min(n, cap)); };
   function face(parent, w, h, tf, bg, html) {
     const f = node('w3f'); f.style.width = w + 'px'; f.style.height = h + 'px'; f.style.margin = (-h / 2) + 'px 0 0 ' + (-w / 2) + 'px'; f.style.transform = tf;
     if (bg) f.style.background = bg; if (html) f.innerHTML = html; parent.appendChild(f); return f;
@@ -46,7 +52,7 @@
   }
   // вертикальный цилиндр (n граней); o.sideBg(f) — фон боковой грани с учётом света
   function cyl(r, h, n, o) {
-    o = o || {}; const g = node('w3o'), side = o.side || '#888', ch = 2 * r * Math.sin(Math.PI / n) + 0.6, ap = r * Math.cos(Math.PI / n); g.dataset.cy = r + ',' + h + ',' + (o.liquid ? 2 : (o.open || o.top === false ? 1 : 0));
+    n = segs(r, n); o = o || {}; const g = node('w3o'), side = o.side || '#888', ch = 2 * r * Math.sin(Math.PI / n) + 0.6, ap = r * Math.cos(Math.PI / n); g.dataset.cy = r + ',' + h + ',' + (o.liquid ? 2 : (o.open || o.top === false ? 1 : 0));
     const gl = o.gl === undefined ? 0.9 : o.gl, hw = 180 / n, big = h >= 5 && r >= 2.5;
     for (let k = 0; k < n; k++) {
       const a = k * 360 / n, nx = Math.sin(a * rad), nz = Math.cos(a * rad), nl = [Math.sin((a - hw) * rad), 0, Math.cos((a - hw) * rad)], nr = [Math.sin((a + hw) * rad), 0, Math.cos((a + hw) * rad)];
@@ -70,7 +76,7 @@
   }
   // усечённый конус (r1 снизу, r2 сверху); open — полый, inner — цвет внутренней поверхности (отражатель, абажур)
   function cone(r1, r2, h, n, o) {
-    o = o || {}; const g = node('w3o'), R = Math.max(r1, r2), dr = r1 - r2, slant = Math.hypot(h, dr), tilt = Math.atan2(dr, h) / rad, apm = ((r1 + r2) / 2) * Math.cos(Math.PI / n), ch = 2 * R * Math.sin(Math.PI / n) + 0.6; g.dataset.cy = R + ',' + h + ',' + (o.open ? 1 : 0);
+    n = segs(Math.max(r1, r2), n); o = o || {}; const g = node('w3o'), R = Math.max(r1, r2), dr = r1 - r2, slant = Math.hypot(h, dr), tilt = Math.atan2(dr, h) / rad, apm = ((r1 + r2) / 2) * Math.cos(Math.PI / n), ch = 2 * R * Math.sin(Math.PI / n) + 0.6; g.dataset.cy = R + ',' + h + ',' + (o.open ? 1 : 0);
     // без clip-path: он ломает порядок отрисовки соседних граней (грани-прямоугольники с перекрытием)
     for (let i = 0; i < n; i++) {
       const a = i * 360 / n, nx = Math.sin(a * rad), nz = Math.cos(a * rad), tf = `rotateY(${a}deg) translate3d(0,${-h / 2}px,${apm}px) rotateX(${tilt}deg)`;
@@ -199,8 +205,16 @@
       S.tweens.forEach((T) => { if (T.p === p) { S.tweens.delete(T); T.res(); } });
       return new Promise((res) => { S.tweens.add({ p, from: Object.assign({}, p.t), to, ms: Math.max(1, ms), t0: performance.now(), fn: fn || ease, res }); });
     }
+    // авто-понижение детализации: если кадры долго идут медленнее ~25 к/с, пересобираем прибор с меньшим числом граней
+    function perfStep(now) {
+      const P = S.perf; if (!P || P.done || !S.d || document.hidden) return;
+      if (P.last && now - P.last < 400) P.t.push(now - P.last); P.last = now;
+      if (P.t.length < 80) return; P.done = true;
+      const m = P.t.slice(20).sort((a, b) => a - b)[Math.floor((P.t.length - 20) / 2)];
+      if (m > 40 && LOD < 2 && !S.busy) { LOD++; S.lodAuto = LOD; rootEl.classList.toggle('w3lite', LOD >= 1); S.key = ''; sync(S.d); }
+    }
     function loop(now) {
-      if (!S.run) return;
+      if (!S.run) return; perfStep(now);
       S.tweens.forEach((T) => { const u = clamp((now - T.t0) / T.ms, 0, 1), e = T.fn(u); for (const k in T.to) T.p.t[k] = T.from[k] + (T.to[k] - T.from[k]) * e; setT(T.p); if (u >= 1) { S.tweens.delete(T); T.res(); } });
       if (S.tweens.size || S.ldirty) { relink(); S.ldirty = false; }
       if (!S.drag && (Math.abs(S.vel.yaw) > 0.03 || Math.abs(S.vel.elev) > 0.03) && !ptr.size) { S.cam.yaw += S.vel.yaw; S.cam.elev = clamp(S.cam.elev + S.vel.elev, 12, 89); S.vel.yaw *= 0.92; S.vel.elev *= 0.92; applyCam(); }
@@ -353,13 +367,13 @@
       // гнёзда и винты
       S.site = bp.screws.map((s) => s.slice());
       const cover = list.find((q) => q.cover), cp = cover && S.P[cover.id];
-      if (cp) S.site.forEach(([x, y, z]) => { const c = cover.asm || [0, 0, 0]; const h = face(cp.el, 20, 20, `translate3d(${x - c[0]}px,${-(y - c[1]) - 0.3}px,${z - c[2]}px) rotateX(90deg)`, 'radial-gradient(circle,#0a0807 30%,#4a4038 36% 52%,transparent 56%)'); h.style.borderRadius = '50%'; h.classList.add('w3hole'); });
+      if (cp && !bp.thread) S.site.forEach(([x, y, z]) => { const c = cover.asm || [0, 0, 0]; const h = face(cp.el, 20, 20, `translate3d(${x - c[0]}px,${-(y - c[1]) - 0.3}px,${z - c[2]}px) rotateX(90deg)`, 'radial-gradient(circle,#0a0807 30%,#4a4038 36% 52%,transparent 56%)'); h.style.borderRadius = '50%'; h.classList.add('w3hole'); });
       for (let k = 0; k < 4; k++) {
         const sg = node('w3o'); sg.appendChild(at(cyl(7.6, 0.8, 14, { side: '#7e848f', top: '#9aa0ac', gl: 1.4 }), 0, -0.1, 0)); sg.appendChild(at(cyl(6.2, 3.4, 14, { side: '#c0c6d0', top: '#e4e8ee', topHtml: '<i class="w3slot"></i>', gl: 1.6 }), 0, 0.7, 0)); sg.appendChild(at(cyl(2, 14, 6, { side: '#8a909c', top: false }), 0, -14, 0));
         piece('scr' + k, sg, { x: S.site[k][0], y: S.site[k][1], z: S.site[k][2] }, { shadow: [14, 14] });
       }
       buildLinks(d); S.ldirty = true;
-      S.key = d.key;
+      S.inner = undefined; S.key = d.key; S.perf = { t: [], last: 0, done: false }; rootEl.classList.toggle('w3lite', LOD >= 1);
     }
     const tinySig = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
     function updateContent(d) {
@@ -412,8 +426,33 @@
     function screwTarget(k) { const s = S.site[k]; return S.screws[k] ? { x: s[0], y: s[1], z: s[2], ry: 0, rx: 0, rz: 0, s: 1 } : trayPos(k); }
 
     // --- хореография ---
+    const thr = () => !!(S.bp && S.bp.thread);
+    // резьбовая разборка (фонарик): крышки откручиваются вращением вдоль оси; винты держат только плату
+    async function twist() {
+      const d = S.d; if (S.busy || !thr()) return;
+      if (!d.caseOpen) { api.onTwist && api.onTwist(); return; }
+      if (d.placed.length >= d.total && d.screwsIn >= 4) { if ((d.links || []).some((l) => l.off)) { tip('Сначала подключи шлейфы и припаяй провода.'); return; } await twistOn(); api.onTwist && api.onTwist(); return; }
+      tip(d.placed.length < d.total ? 'Сначала верни все детали на место.' : 'Сначала вкрути винты платы.');
+    }
+    async function twistOn() {
+      const base = S.order.find((q) => q.base), ps = (S.bp.thread.parts || []).map((id) => S.P[id]).filter(Boolean), bp0 = base && S.P[base.id];
+      S.busy = true; api.sfx && api.sfx('screw');
+      const dirs = ps.map((p) => Math.sign(p.t.x - (bp0 ? bp0.t.x : 0)) || 1);
+      ps.forEach((p, i) => { p.t.x += dirs[i] * 46; p.t.rx = -1080; setT(p); });
+      await Promise.all(ps.map((p, i) => tw(p, { x: p.t.x - dirs[i] * 46, rx: 0 }, 900, easeOut)));
+      api.sfx && api.sfx('snap'); S.busy = false;
+    }
+    // платы под закрытым корпусом не видны: убираем их из отрисовки, это почти половина всех граней
+    function setInner(show) { S.inner = show; Object.values(S.P).forEach((p) => { if (p.kind === 'board') p.el.style.display = show ? '' : 'none'; }); }
     async function openCase(d) {
-      S.busy = true; const cover = S.order.find((q) => q.cover), cp = cover && S.P[cover.id];
+      S.busy = true; setInner(true);
+      if (thr()) {
+        const ps = (S.bp.thread.parts || []).map((id) => S.P[id]).filter(Boolean), b0 = S.P[(S.order.find((q) => q.base) || {}).id], dirs = ps.map((p) => Math.sign(p.t.x - (b0 ? b0.t.x : 0)) || 1);
+        api.sfx && api.sfx('screw');
+        await Promise.all(ps.map((p, i) => tw(p, { x: p.t.x + dirs[i] * 46, rx: p.t.rx + 1080 }, 950, easeOut)));
+        ps.forEach((p) => { p.t.rx = 0; setT(p); });
+      }
+      const cover = S.order.find((q) => q.cover), cp = cover && S.P[cover.id];
       api.sfx && api.sfx('snap');
       if (cp) { const dt = S.dis[cover.id] || { x: 0, z: 200, ry: 0 }; await tw(cp, { y: cp.t.y + 80 }, 420, easeOut); const rc = restOf(cp); await Promise.all([tw(cp, { x: dt.x, z: dt.z, ry: dt.ry || 0, y: 80, s: 1, rx: rc.rx, rz: rc.rz }, 650), camTo({ zoom: fitZoom(true), py: 10 }, 700)]); await tw(cp, { y: rc.y }, 380, bounce); burst(cp.t.x, 2, cp.t.z, 8, '#d8c8a8', 30, 10); } else await camTo({ zoom: fitZoom(true), py: 10 }, 600);
       api.sfx && api.sfx('tick');
@@ -481,6 +520,9 @@
         snapScrews();
       }
       if (prev && prev.mode === 'open' && mode === 'closed') camTo({ zoom: fitZoom(false), py: 20 }, 700);
+      if (thr()) { Object.keys(S.P).forEach((id) => { if (/^scr\d$/.test(id)) S.P[id].el.style.display = d.caseOpen ? '' : 'none'; }); const bq = S.order.find((q) => q.base), bpc = bq && S.P[bq.id]; if (bpc) bpc.el.classList.toggle('w3ghost', !!d.caseOpen && d.placed.length < d.total); }
+      if (mode === 'open') { if (S.inner !== true) setInner(true); clearTimeout(S.innerT); }
+      else if (!S.busy && S.inner !== false) { clearTimeout(S.innerT); S.innerT = setTimeout(() => { if (!S.busy && S.last && S.last.mode === 'closed') setInner(false); }, first || !prev ? 0 : 1100); }
       S.last = { mode, key: d.key, placed: (d.placed || []).slice(), screwsIn: d.screwsIn };
       S.ldirty = true; renderHud();
     }
@@ -490,7 +532,7 @@
     function tip(t) { S.hint = t; hintEl.textContent = t; hintEl.classList.remove('off'); clearTimeout(S.tipT); S.tipT = setTimeout(() => hintEl.classList.add('off'), 5200); }
     function renderHud() {
       const d = S.d; if (!d) return;
-      topEl.innerHTML = '<button data-w3b="reset" title="Вернуть камеру">⟲</button><button data-w3b="top" title="Вид сверху">⬆</button><button data-w3b="zin">＋</button><button data-w3b="zout">−</button><button data-w3b="flat" title="Плоский режим 2D">2D</button>' + (!d.caseOpen && d.screwsIn > 0 ? '<button class="big" data-w3b="all">🪛 Все винты</button>' : '') + (d.caseOpen && d.placed.length >= d.total && d.screwsIn < 4 ? '<button class="big" data-w3b="allin">🪛 Вкрутить все</button>' : '');
+      topEl.innerHTML = '<button data-w3b="reset" title="Вернуть камеру">⟲</button><button data-w3b="top" title="Вид сверху">⬆</button><button data-w3b="zin">＋</button><button data-w3b="zout">−</button><button data-w3b="flat" title="Плоский режим 2D">2D</button>' + (thr() ? (!d.caseOpen ? '<button class="big" data-w3b="twist">🔄 Открутить крышку</button>' : (d.screwsIn > 0 && d.placed.length < d.total ? '<button class="big" data-w3b="all">🪛 Винты платы</button>' : (d.placed.length >= d.total && d.screwsIn >= 4 ? '<button class="big" data-w3b="twist">🔄 Закрутить крышку</button>' : ''))) : (!d.caseOpen && d.screwsIn > 0 ? '<button class="big" data-w3b="all">🪛 Все винты</button>' : '')) + (d.caseOpen && d.placed.length >= d.total && d.screwsIn < 4 ? '<button class="big" data-w3b="allin">🪛 Вкрутить все</button>' : '');
       const left = S.order.filter((q) => !(d.placed || []).includes(q.id)), lks = d.links || [], inBoards = S.order.filter((q) => q.kind === 'board' && (d.placed || []).includes(q.id)), showChips = d.caseOpen;
       chips.hidden = !showChips;
       if (showChips) chips.innerHTML = (inBoards.length ? '<span>Осмотреть:</span>' + inBoards.map((q) => `<button data-w3b="pick" data-id="${q.id}"${q.id === S.sel ? ' class="on"' : ''}>🔍 ${esc(d.boards.length > 1 ? d.boards[q.k].name : 'Плата')}</button>`).join('') : '') + (left.length ? '<span>Осталось:</span>' + left.map((q) => `<button data-w3b="pick" data-id="${q.id}"${q.id === S.sel ? ' class="on"' : ''}>${q.kind === 'board' ? '▦ ' + esc(d.boards.length > 1 ? d.boards[q.k].name : 'Плата') : esc(q.t)}</button>`).join('') : '') + (lks.length ? '<span>Соединения:</span>' + lks.map((l) => `<button data-w3b="pick" data-id="lk:${l.id}" class="${l.off ? 'off' : 'okk'}${S.sel === 'lk:' + l.id ? ' on' : ''}">${l.off ? '✖' : '✔'} ${l.kind === 'ribbon' ? '🎞' : '〰'} ${esc(l.t.replace(/^(Шлейф|Провода): /, '').replace(/ — плата.*$/, ''))}</button>`).join('') : '');
@@ -514,11 +556,12 @@
       if (!id || id === 'driver') { if (S.sel) { S.sel = null; renderHud(); } return; }
       if (id.startsWith('scr')) {
         const k = +id.slice(3);
-        if (S.screws[k] && !d.caseOpen) { api.sfx && api.sfx('tick'); await unscrew(k, false); api.onScrew(Math.max(0, d.screwsIn - 1)); return; }
+        if (S.screws[k] && (thr() ? d.caseOpen && d.placed.length < d.total : !d.caseOpen)) { api.sfx && api.sfx('tick'); await unscrew(k, false); api.onScrew(Math.max(0, d.screwsIn - 1)); return; }
         if (!S.screws[k] && d.caseOpen && d.placed.length >= d.total && d.screwsIn < 4) { if ((d.links || []).some((l) => l.off)) { tip('Сначала подключи шлейфы и припаяй провода.'); return; } await screwIn(k, false); api.onScrew(S.d.screwsIn); } return;
       }
+      if (!d.caseOpen && thr()) { const qq = S.P[id] && S.P[id].q; if (qq && (qq.cover || (S.bp.thread.parts || []).includes(id))) return twist(); tip('Корпус закручен: нажми на крышку или кнопку «Открутить крышку».'); return; }
       if (!d.caseOpen) { tip(d.placed.length >= d.total ? 'Прибор собран. Вкрути винты отвёрткой.' : 'Корпус закрыт — сначала выкрути винты (нажми на винт).'); return; }
-      if (d.placed.length >= d.total) { tip('Всё на месте — вкрути 4 винта.'); return; }
+      if (d.placed.length >= d.total) { tip(thr() ? 'Всё на месте — вкрути винты платы и закрути крышку.' : 'Всё на месте — вкрути 4 винта.'); return; }
       const p = S.P[id]; if (!p) return;
       if (part && p.kind === 'board' && !(d.placed || []).includes(id)) { api.onPart && api.onPart(+part.dataset.part, p.k); return; }
       S.sel = id; renderHud();
@@ -593,6 +636,7 @@
       if (a === 'x') { S.sel = null; return renderHud(); }
       if (a === 'linkgo' && S.sel && S.sel.startsWith('lk:')) return doLink(S.sel.slice(3));
       if (a === 'pick') { S.sel = b.dataset.id; tip('Выбрана деталь. Нажми «Собрать» или «Осмотреть».'); return renderHud(); }
+      if (a === 'twist') return twist();
       if (a === 'all') { if (S.busy) return; for (let k = 0; k < 4; k++) if (S.screws[k]) { await unscrew(k, true); api.onScrew(Math.max(0, S.d.screwsIn - 1)); await wait(30); } return; }
       if (a === 'allin') { if (S.busy) return; if ((S.d.links || []).some((l) => l.off)) { tip('Сначала подключи шлейфы и припаяй провода.'); return; } for (let k = 0; k < 4; k++) if (!S.screws[k]) { await screwIn(k, true); api.onScrew(S.d.screwsIn); await wait(30); } return; }
       if (a === 'look' && S.sel && !S.sel.startsWith('lk:')) { const p = S.P[S.sel], q = p && p.q; if (!q) return; const k = q.kind === 'board' ? q.k : (q.board || 0); S.sel = null; await camTo({ zoom: S.cam.zoom * 1.3 }, 360); return api.onLook(k); }
@@ -604,7 +648,7 @@
       attach(host) { host.replaceWith(rootEl); if (S.d) applyCam(); },
       reset() { S.key = ''; S.d = null; },
       stop() { S.run = false; }, start() { if (!S.run) { S.run = true; requestAnimationFrame(loop); } },
-      state: S, cam: () => S.cam, fit: () => resetCam(false), tip
+      state: S, cam: () => S.cam, fit: () => resetCam(false), tip, lod: () => LOD, setLod(v) { LOD = v; S.key = ''; if (S.d) sync(S.d); }
     };
     root.Workshop3D.last = out;
     return out;

@@ -62,3 +62,12 @@ console.log(fails ? fails + ' ошибок' : 'workshop3d: ' + keys.length + ' �
     if (f4) process.exit(1); console.log('workshop3d geometry OK');
   }
 }
+// фонарик собирается на резьбе: крышка и голова откручиваются, винты держат только плату
+{
+  const bp = D.BP.flash; let bad = 0; const no = (c, m) => { if (!c) { bad++; console.log('FAIL', m); } };
+  no(bp.thread && Array.isArray(bp.thread.parts) && bp.thread.parts.length >= 2, 'flash: thread.parts');
+  no(bp.thread.parts.every((id) => bp.parts.some((p) => p.id === id)), 'flash: детали резьбы существуют');
+  no(bp.screws && bp.screws.length === 4 && bp.screws.every((q) => q[1] <= 40), 'flash: четыре винта на плате');
+  const tester = D.BP.tester; no(!tester.thread, 'tester: плоская крышка с винтами, без резьбы');
+  if (bad) process.exit(1); console.log('workshop3d thread OK');
+}

@@ -735,3 +735,15 @@ body.mob .w3-hint{font-size:11px;padding:5px 10px;max-width:78%}body.mob .w3-bar
 .tl li{position:relative;margin:0 0 10px;padding-left:10px}
 .tl li::before{content:"";position:absolute;left:-21px;top:.55em;width:10px;height:10px;border-radius:50%;background:#ff9f43;box-shadow:0 0 0 3px #ff9f4333}
 .tl li span{display:inline-block;min-width:64px;margin-right:8px;font-weight:700;color:#ffb454}
+
+/* v3.9: облегчённый режим 3D-мастерской (включается сам на слабых устройствах) */
+.w3lite .w3glow{animation:none!important;mix-blend-mode:normal!important;opacity:.7}
+.w3lite .w3sel .w3f{animation:none!important;filter:brightness(1.25)}
+.w3lite .w3spin{animation-duration:.5s}
+.w3lite .w3f{box-shadow:none!important;text-shadow:none!important}
+.w3lite .w3-view::after,.w3lite.w3-view::after{display:none}
+.w3ghost .w3f{opacity:.2}
+/* v3.9: паяльник по выводам, пинцет */
+#rp .rp-boardwrap{touch-action:none}
+.rp-part.loose{filter:drop-shadow(0 4px 5px rgba(0,0,0,.55))}.rp-part.lift{opacity:.85}
+#rpIron .ir-ring{transition:stroke .15s}
