@@ -32,7 +32,7 @@
     paper: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
     compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>', flag: 'M5 21V4M5 5h12l-2 4 2 4H5',
     cap: 'M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 3 3 6 3s6-1.500 6-3v-5', wrench: 'M14 6a4 4 0 005 5l-9 9a2.100 2.100 0 01-3-3l9-9a4 4 0 00-2-2zM17 3l-3 3 2 2 3-3',
-    flask: 'M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3M8 15h8', cube: 'M12 3l8 4v10l-8 4-8-4V7zM12 12l8-5M12 12v9M12 12L4 7',
+    gauge: 'M4 16a8 8 0 1116 0M12 16l4-5M7 19h10', flask: 'M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3M8 15h8', cube: 'M12 3l8 4v10l-8 4-8-4V7zM12 12l8-5M12 12v9M12 12L4 7',
     folder: 'M3 6a2 2 0 012-2h4l2 3h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z', save: 'M5 3h12l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7',
     broom: 'M14 3l5 5-7 7-5-5zM8 12l-4 8 8-4', open: 'M8 12h8M12 8v8M4 4h16v16H4z', refresh: 'M20 12a8 8 0 10-3 6.200M20 5v6h-6',
     sound: 'M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6M19.500 6.500a8 8 0 010 11', desktop: '<rect x="3" y="4" width="18" height="12" rx="1.500"/><path d="M8 20h8M12 16v4"/>',
@@ -146,7 +146,7 @@
       sec('Учёба'); let g = grid();
       tile(g, 'compass', 'Путеводитель', () => press('guideBtn')); tile(g, 'flag', 'Путь', () => press('pathBtn')); tile(g, 'cap', 'Обучение', () => press('tourBtn'));
       sec('Практика'); g = grid();
-      tile(g, 'wrench', 'Мастерская', () => press('repairBtn')); tile(g, 'flask', 'Лаборатория', () => press('labBtn')); tile(g, 'cube', 'Собери схему 3D', () => press('puzzleBtn')); tile(g, 'book', 'Справочник', () => press('libBtn'));
+      tile(g, 'wrench', 'Мастерская', () => press('repairBtn')); tile(g, 'flask', 'Лаборатория', () => press('labBtn')); tile(g, 'gauge', 'Мультиметр', () => press('mmBtn')); tile(g, 'cube', 'Собери схему 3D', () => press('puzzleBtn')); tile(g, 'book', 'Справочник', () => press('libBtn'));
       sec('Схема'); g = grid();
       tile(g, 'folder', 'Открыть схему', () => press('load')); tile(g, 'save2', 'Сохранить схему', () => press('save')); tile(g, 'broom', 'Очистить поле', () => { if (confirm('Очистить поле?')) press('clear'); });
       tile(g, 'open', 'Разомкнуть ключи', () => press('reset'));

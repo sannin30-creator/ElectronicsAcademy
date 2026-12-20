@@ -16,7 +16,7 @@ t('часть 3: все уроки учебника достижимы из пу
   const used = new Set(); G.CHAPTERS.forEach((c) => c.steps.forEach((s) => { if (s.lesson != null) used.add(s.lesson); }));
   const miss = L.LESSONS.filter((l) => !used.has(l.id)).map((l) => l.id);
   assert.deepStrictEqual(miss, [], 'уроки вне путеводителя: ' + miss.join());
-  assert(G.CHAPTERS.length >= 33);
-  assert.strictEqual(G.CHAPTERS.filter((c) => c.diploma).map((c) => c.diploma).join(), '1,2,3');
+  assert(G.CHAPTERS.length >= 40);
+  assert.strictEqual(G.CHAPTERS.filter((c) => c.diploma).map((c) => c.diploma).join(), '1,2,3,4');
 });
 console.log('Тестов путеводителя: ' + n);

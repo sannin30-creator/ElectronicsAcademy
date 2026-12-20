@@ -53,6 +53,10 @@
       card.innerHTML = head + (s.anim ? '<div class="gd-anim" id="gdAnim"></div>' : '') + `<div class="gd-text">${s.text.map((p) => '<p>' + p + '</p>').join('')}${s.fact ? '<div class="gd-fact"><b>💡 Интересный факт.</b> ' + s.fact + '</div>' : ''}</div>` + foot();
       if (s.anim && GA[s.anim]) stopAnim = GA[s.anim]($('gdAnim'));
       if (st.st === 0 && st.ch === 0 && !isDone(0, 0)) sfx('ok');
+    } else if (s.t === 'mm') {
+      if (!isDone(st.ch, st.st) && window.MMSchool && MMSchool.isDone(s.lesson)) { st.done[k(st.ch, st.st)] = true; save(); }
+      const done = isDone(st.ch, st.st);
+      card.innerHTML = head + `<div class="gd-task"><div class="gd-taskico">🎛️</div><div><h3>${esc(s.title)}</h3><p>${s.text}</p>${done ? '<p class="gd-ok">✅ Урок пройден!</p>' : '<p class="gd-note">Нажми кнопку: откроется «Школа мультиметра» на этом уроке. Пройди его, и путеводитель отметит шаг сам. Опытным можно пропустить.</p>'}</div></div><div class="gd-foot"><button class="btn inline" data-a="prev"${st.st === 0 && st.ch === 0 ? ' disabled' : ''}>← Назад</button><span class="gd-sp"></span>${done ? '' : '<button class="btn primary" data-a="mm">🎛️ Открыть урок</button><button class="btn inline" data-a="skip">Пропустить</button>'}${done ? '<button class="btn primary" data-a="next">Дальше →</button>' : ''}</div>`;
     } else if (s.t === 'quiz') { qi = 0; score = 0; answered = false; quizQ(head, s); }
     else if (s.t === 'build' || s.t === 'puzzle') {
       const lesson = (window.Lessons.LESSONS.find((l) => l.id === s.lesson)) || {}, done = !!EA.progress().done[s.lesson];
@@ -97,11 +101,11 @@
   }
   function chapterDone() { sfx('rank'); if (window.FX) FX.confetti(); const t = document.createElement('div'); t.className = 'gd-toast'; t.innerHTML = `🏅 Глава пройдена: <b>${esc(CH[st.ch].title)}</b>`; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); }
   function finish(part) {
-    part = part || 2; st.finished = true; if (part === 2) st.finished2 = true; if (part === 3) st.finished3 = true; save(); pokeGame(); killAnim(); nav(); sfx('win'); if (window.FX) { FX.confetti(); setTimeout(FX.confetti, 600); }
+    part = part || 2; st.finished = true; if (part === 2) st.finished2 = true; if (part === 3) st.finished3 = true; if (part === 4) st.finished4 = true; save(); pokeGame(); killAnim(); nav(); sfx('win'); if (window.FX) { FX.confetti(); setTimeout(FX.confetti, 600); }
     const quizTotal = Object.values(st.quiz).reduce((a, b) => a + b, 0);
-    const nm = part === 1 ? 12 : part === 2 ? 21 : CH.length;
-    const txt = part === 1 ? 'Ты прошёл путь от «что такое ток» до поиска неисправностей. Теперь ты читаешь схемы, собираешь цепи и ищешь в них поломки. Впереди — часть 2: транзисторы, датчики, таймер 555 и логика.' : part === 3 ? 'Ты прошёл весь учебник: практикум по датчикам, фильтрам, усилителям, цифровой логике, десятки головоломок на поиск неисправностей и итоговые проекты. Теперь ты можешь разбирать и проектировать схемы сам.' : 'Ты освоил конденсаторы, катушки, транзисторы, датчики, реле, таймер 555, логику и усилители. Теперь ты умеешь читать сложные схемы по блокам. Впереди — часть 3: практикум из учебника и головоломки.';
-    $('gdCard').innerHTML = `<div class="gd-diploma"><div class="gd-seal">${part === 1 ? '🎓' : part === 2 ? '🏆' : '👑'}</div><h2>${part === 1 ? 'Диплом: основы электричества' : part === 2 ? 'Диплом профи' : 'Диплом мастера'}</h2><p>${txt}</p><div class="gd-stats"><div><b>${nm}</b><small>глав</small></div><div><b>${total()}</b><small>шагов</small></div><div><b>${quizTotal}</b><small>верных ответов</small></div></div><p>Что дальше?</p><div class="gd-next">${part === 1 ? '<button class="btn primary" data-a="cont">➡ Часть 2: продвинутый курс</button>' : part === 2 ? '<button class="btn primary" data-a="cont">➡ Часть 3: практикум из учебника</button>' : ''}<button class="btn ${part < 3 ? '' : 'primary'}" data-a="path">🎮 Дорога к профи</button><button class="btn" data-a="lab">🧪 Лаборатория</button><button class="btn" data-a="repair">🔧 Мастерская</button><button class="btn inline" data-a="restart">↺ Заново</button></div></div>`;
+    const nm = CH.findIndex((c) => c.diploma === part) + 1;
+    const txt = part === 1 ? 'Ты прошёл путь от «что такое ток» до поиска неисправностей. Теперь ты читаешь схемы, собираешь цепи и ищешь в них поломки. Впереди — часть 2: транзисторы, датчики, таймер 555 и логика.' : part === 4 ? 'Ты прошёл Школу мультиметра: от «что такое ток» до измерения тока в разрыве, прозвонки кабелей и поиска ложных показаний. Теперь прибор в твоих руках не тайна: ты знаешь, куда втыкать щупы, на что ставить ручку и чему верить на экране.' : part === 3 ? 'Ты прошёл весь учебник: практикум по датчикам, фильтрам, усилителям, цифровой логике, десятки головоломок на поиск неисправностей и итоговые проекты. Теперь ты можешь разбирать и проектировать схемы сам.' : 'Ты освоил конденсаторы, катушки, транзисторы, датчики, реле, таймер 555, логику и усилители. Теперь ты умеешь читать сложные схемы по блокам. Впереди — часть 3: практикум из учебника и головоломки.';
+    $('gdCard').innerHTML = `<div class="gd-diploma"><div class="gd-seal">${part === 1 ? '🎓' : part === 2 ? '🏆' : part === 3 ? '👑' : '🎛️'}</div><h2>${part === 1 ? 'Диплом: основы электричества' : part === 2 ? 'Диплом профи' : part === 3 ? 'Диплом мастера' : 'Диплом мастера мультиметра'}</h2><p>${txt}</p><div class="gd-stats"><div><b>${nm}</b><small>глав</small></div><div><b>${total()}</b><small>шагов</small></div><div><b>${quizTotal}</b><small>верных ответов</small></div></div><p>Что дальше?</p><div class="gd-next">${part === 1 ? '<button class="btn primary" data-a="cont">➡ Часть 2: продвинутый курс</button>' : part === 2 ? '<button class="btn primary" data-a="cont">➡ Часть 3: практикум из учебника</button>' : part === 3 ? '<button class="btn primary" data-a="cont">➡ Часть 4: Школа мультиметра</button>' : ''}<button class="btn ${part < 4 ? '' : 'primary'}" data-a="path">🎮 Дорога к профи</button><button class="btn" data-a="lab">🧪 Лаборатория</button><button class="btn" data-a="repair">🔧 Мастерская</button><button class="btn inline" data-a="restart">↺ Заново</button></div></div>`;
   }
 
   // ---------- задания в редакторе ----------
@@ -134,6 +138,7 @@
     if (act === 'retry') { qi = 0; score = 0; quizQ($('gdCard').dataset.head, s); return; }
     if (act === 'back') { if (st.st > 0) go(st.ch, st.st - 1); return; }
     if (act === 'task') return startTask(s.lesson);
+    if (act === 'mm') { const id = s.lesson; close(); if (window.MMSchool) MMSchool.open(id); return; }
     if (act === 'skip') { st.done[k(st.ch, st.st)] = true; save(); sfx('tick'); return next(); }
     if (act === 'path') { close(); if (window.Game && Game.open) Game.open(); return; }
     if (act === 'lab') { close(); if (window.Lab) Lab.open(); return; }
@@ -143,9 +148,11 @@
   }
 
   // опыт для общего ранга: слайд 5, тест 15, задание 10
-  const XPV = { slide: 5, quiz: 15, build: 10, puzzle: 10 };
+  const XPV = { slide: 5, quiz: 15, build: 10, puzzle: 10, mm: 10 };
   const xp = () => { let now = 0, max = 0; CH.forEach((c, i) => c.steps.forEach((s, j) => { max += XPV[s.t]; if (isDone(i, j)) now += XPV[s.t]; })); return { now, max }; };
-  window.Guide = { open, close, onProgress, state: () => st, total, xp };
+  // школа мультиметра сообщает о пройденном уроке
+  function markMM(id) { let ch = false; CH.forEach((c, i) => c.steps.forEach((x, j) => { if (x.t === 'mm' && x.lesson === id && !isDone(i, j)) { st.done[k(i, j)] = true; ch = true; } })); if (ch) { save(); if (ov && !ov.hidden) render(); } }
+  window.Guide = { open, close, onProgress, markMM, state: () => st, total, xp };
   // самый первый запуск: сразу ведём в путеводитель (он заменяет вводную экскурсию)
   try {
     const camp = JSON.parse(localStorage.getItem('ea_camp_v1') || '{}'), progD = JSON.parse(localStorage.getItem('ea_progress_v1') || '{"done":{}}');

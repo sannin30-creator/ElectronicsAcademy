@@ -747,3 +747,43 @@ body.mob .w3-hint{font-size:11px;padding:5px 10px;max-width:78%}body.mob .w3-bar
 #rp .rp-boardwrap{touch-action:none}
 .rp-part.loose{filter:drop-shadow(0 4px 5px rgba(0,0,0,.55))}.rp-part.lift{opacity:.85}
 #rpIron .ir-ring{transition:stroke .15s}
+
+/* ===== v3.10: Школа мультиметра ===== */
+#mm{position:fixed;inset:0;z-index:9000;background:rgba(8,6,5,.86);display:flex;align-items:stretch;justify-content:center;backdrop-filter:blur(4px)}#mm[hidden]{display:none}
+#mm .mm-box{display:flex;flex-direction:column;width:min(1280px,100%);margin:0 auto;background:linear-gradient(180deg,#241e1a,#1a1613);color:#f1e7da;min-height:0}
+#mm .mm-top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(255,190,100,.18);background:rgba(0,0,0,.25)}
+#mm .mm-logo{font-size:18px;flex:1;color:#ffcf70}#mm .mm-prog{font-weight:800;color:#9fe0b0}
+#mm .mm-main{flex:1;display:flex;min-height:0;position:relative}
+#mm .mm-nav{width:250px;flex:none;overflow:auto;padding:10px;border-right:1px solid rgba(255,190,100,.14);background:rgba(0,0,0,.18)}
+#mm .mm-nc{margin-bottom:12px}#mm .mm-nh{font-weight:900;font-size:13px;color:var(--c,#ffb84a);margin:4px 2px}
+#mm .mm-nl{display:block;width:100%;text-align:left;padding:7px 9px;margin:3px 0;border-radius:9px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.04);color:#eadfce;font-size:13px;cursor:pointer}
+#mm .mm-nl.on{border-color:#ffb84a;background:rgba(255,184,74,.14)}#mm .mm-nl.ok{color:#9fe0b0}#mm .mm-nl.lock{opacity:.4;cursor:not-allowed}
+#mm .mm-work{flex:1;min-width:0;display:grid;grid-template-columns:minmax(260px,1fr) minmax(300px,1.1fr) 270px;grid-template-rows:minmax(0,1fr);gap:12px;padding:12px;overflow:auto}
+#mm .mm-card{background:rgba(255,255,255,.05);border:1px solid rgba(255,190,100,.2);border-radius:16px;padding:14px;overflow:auto;min-height:200px}
+#mm .mm-ch small{color:#b9a98f}#mm .mm-ch h2{margin:2px 0 6px;font-size:20px;color:#ffcf70}
+#mm .mm-dots{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}#mm .mm-dot{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.18)}#mm .mm-dot.ok{background:#34d399}#mm .mm-dot.cur{background:#ffb84a;box-shadow:0 0 0 2px rgba(255,184,74,.35)}
+#mm .mm-say{display:flex;gap:10px;align-items:flex-start}#mm .mm-mascot{font-size:34px;line-height:1}#mm .mm-txt p{margin:0 0 9px;line-height:1.45;font-size:15px}
+#mm .mm-txt .r,#mm .r{color:#ff7b7b;font-weight:800}#mm .mm-txt .g,#mm .g{color:#34d399;font-weight:800}#mm .mm-txt .c,#mm .c{color:#35d0ff;font-weight:800}#mm .mm-txt .k,#mm .k{color:#d6dde6;font-weight:800}#mm .o{color:#ff9a3c;font-weight:800}#mm .hl{color:#ffc21a;font-weight:800}
+#mm .mm-order{background:rgba(255,194,26,.12);border:1px dashed rgba(255,194,26,.6);border-radius:12px;padding:8px 12px;margin-bottom:8px}
+#mm .mm-task{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(255,184,74,.1);border:1px solid rgba(255,184,74,.4)}#mm .mm-task.ok{background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.5)}
+#mm .mm-hint{margin-top:6px;color:#ffd9a0;font-size:14px}#mm .mm-okmsg{margin-top:6px;line-height:1.4}
+#mm .mm-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+#mm .mm-quiz h3{margin:6px 0 10px;font-size:17px}#mm .mm-opts{display:flex;flex-direction:column;gap:8px}
+#mm .mm-opt{padding:11px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#f1e7da;text-align:left;font-size:15px;cursor:pointer}
+#mm .mm-opt.right{background:rgba(52,211,153,.22);border-color:#34d399}#mm .mm-opt.wrong{background:rgba(239,68,68,.22);border-color:#ef4444}#mm .mm-opt.dim{opacity:.5}
+#mm .mm-why{margin-top:10px;line-height:1.4}#mm .ok{color:#6ee7b7}#mm .bad{color:#fca5a5}
+#mm .mm-win{text-align:center}#mm .mm-big{font-size:54px}#mm .mm-sum{background:rgba(255,255,255,.06);border-radius:12px;padding:10px 12px;text-align:left;margin:10px 0}
+#mm .mm-stage{display:flex;flex-direction:column;gap:8px;min-width:0}#mm .mm-scene-svg{width:100%;height:auto;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#mm .mm-acts{display:flex;gap:8px;flex-wrap:wrap}
+#mm .mm-meterbox{display:flex;flex-direction:column;gap:8px;min-width:0}#mm .mm-meter-svg{width:100%;max-width:270px;height:auto;margin:0 auto;filter:drop-shadow(0 10px 18px rgba(0,0,0,.55));touch-action:manipulation}
+#mm .mm-probes{display:flex;gap:8px}#mm .mm-pr{flex:1;padding:10px 6px;border-radius:12px;border:2px solid transparent;font-weight:800;cursor:pointer;color:#fff}
+#mm .mm-pr.red{background:#b91c1c}#mm .mm-pr.blk{background:#1f2937}#mm .mm-pr.on{border-color:#ffe28a;box-shadow:0 0 0 3px rgba(255,226,138,.25)}
+#mm .mm-step{display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:800;font-size:13px}#mm .mm-step span{flex:1;text-align:center;color:#ffcf70}
+#mm .mm-stat{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#d9cdbd}#mm .mm-stat .rd{color:#ff9a9a}#mm .mm-stat .bk{color:#cbd5e1}
+#mm .mm-warn{color:#ffb4a0;font-size:13px;min-height:18px;line-height:1.3}
+#mm .mm-pulse{animation:mmPulse 1.4s ease-in-out infinite}@keyframes mmPulse{50%{opacity:.35}}
+#mm .mm-anim{margin:8px 0}
+@media (max-width:1000px){#mm .mm-work{grid-template-columns:1fr;grid-template-rows:none;align-content:start}#mm .mm-card{min-height:0}#mm .mm-nav{position:absolute;z-index:3;left:0;top:0;bottom:0;width:min(86%,320px);background:#1a1613;transform:translateX(-102%);transition:transform .25s}#mm.nav-open .mm-nav{transform:none;box-shadow:8px 0 30px rgba(0,0,0,.6)}#mm .mm-meter-svg{max-width:300px}}
+@media (max-width:560px){#mm .mm-logo{font-size:15px}#mm .mm-work{padding:8px;gap:8px}}
+/* v3.10: подвал путеводителя переносится на узких экранах (кнопки не обрезаются) */
+@media (max-width:640px){#gd .gd-foot{flex-wrap:wrap;gap:8px}#gd .gd-foot .gd-sp{display:none}#gd .gd-foot .btn{flex:1 1 40%}}

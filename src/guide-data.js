@@ -8,6 +8,7 @@
   const Q = (title, qs) => ({ t: 'quiz', title, qs });
   const B = (lesson, title, text) => ({ t: 'build', lesson, title, text });
   const P = (lesson, title, text) => ({ t: 'puzzle', lesson, title, text });
+  const M = (lesson, title, text) => ({ t: 'mm', lesson, title, text: String(text || '').replace(/^(<[^>]+>)*[а-яa-z]/, (m) => m.slice(0, -1) + m.slice(-1).toUpperCase()) });
   const q = (text, opts, a, why) => ({ q: text, opts, a, why });
 
   const CHAPTERS = [
@@ -309,6 +310,21 @@
         q('Чем «ловят» темноту в охранной пищалке?', ['Фоторезистором и транзистором', 'Только лампой', 'Только резистором'], 0, 'Датчик задаёт напряжение, транзистор включает зуммер.'),
       ], 3),
     );
+  }
+
+  // ---------- Часть 4: Школа мультиметра ----------
+  // По главе на каждый раздел школы: вводный слайд, по шагу «открыть урок» на каждый урок, итоговый тест из вопросов уроков.
+  const MD = (typeof module === 'object' && module.exports) ? require('./mm-data.js') : (typeof self !== 'undefined' ? self.MMData : null);
+  if (MD && MD.chapters) {
+    MD.chapters.forEach((mc, i) => {
+      const ls = MD.lessons.filter((l) => l.ch === mc.id), last = i === MD.chapters.length - 1;
+      const qs = []; ls.forEach((l) => { const q = l.steps.find((x) => x.t === 'quiz'); if (q && qs.length < 4) qs.push({ q: q.q, opts: q.a, a: q.c, why: q.y || 'Так устроен прибор.' }); });
+      const c = { id: 'm' + (i + 1), icon: mc.icon, title: 'Мультиметр: ' + mc.title, color: mc.color, intro: mc.sub,
+        steps: [S('Мультиметр: ' + mc.title, null, [mc.sub + '.', 'В этой главе ' + ls.length + ' ' + (ls.length === 1 ? 'урок' : 'уроков') + ' в «Школе мультиметра»: ' + ls.map((l) => l.title).join(', ') + '.', 'Прибор там нарисован как настоящий DT-830: ручка на 20 положений, жидкокристаллический экран, три гнезда и два щупа. Измеряй сам, а не смотри картинки.'])]
+          .concat(ls.map((l) => M(l.id, l.title, l.summary || l.sub))).concat(qs.length ? [Q('Проверка: ' + mc.title, qs)] : []) };
+      if (last) c.diploma = 4;
+      CHAPTERS.push(c);
+    });
   }
 
   const stepsOf = (c) => c.steps;
