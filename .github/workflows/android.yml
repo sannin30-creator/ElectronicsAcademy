@@ -60,8 +60,7 @@ jobs:
         run: |
           T="v${{ steps.ver.outputs.v }}"
           F="out/Electronics-Academy-${{ steps.ver.outputs.v }}.apk"
-          if gh release view "$T" >/dev/null 2>&1; then
-            gh release upload "$T" "$F" --clobber
-          else
-            gh release create "$T" "$F" --title "Электроника Academy ${{ steps.ver.outputs.v }}" --notes "Android-приложение. Установите поверх старой версии, удалять не нужно." --latest
+          if ! gh release view "$T" >/dev/null 2>&1; then
+            gh release create "$T" --title "Электроника Academy ${{ steps.ver.outputs.v }}" --notes "Установщик для Windows и Android-приложение. Установите поверх старой версии, удалять не нужно." --latest || gh release view "$T" >/dev/null
           fi
+          gh release upload "$T" "$F" --clobber

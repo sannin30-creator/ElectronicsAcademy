@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     tags: ['v*']
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -12,6 +14,14 @@ jobs:
         with: { node-version: 20 }
       - run: npm install
       - run: npm test
+      - name: Версия приложения
+        id: ver
+        shell: bash
+        run: |
+          V=$(node -e "console.log(require('./src/version.js').version)")
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then V="${GITHUB_REF_NAME#v}"; fi
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+          echo "Версия: $V"
       - run: npm run dist:safe -- --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -19,3 +29,15 @@ jobs:
         with:
           name: Electronics-Academy-Windows
           path: dist/*.exe
+      - name: Опубликовать релиз (программа на ПК сама увидит новую версию)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          T="v${{ steps.ver.outputs.v }}"
+          F=$(ls dist/*Setup*.exe | head -n 1)
+          echo "Файл: $F"
+          if ! gh release view "$T" >/dev/null 2>&1; then
+            gh release create "$T" --title "Электроника Academy ${{ steps.ver.outputs.v }}" --notes "Установщик для Windows и Android-приложение. Запустите новый установщик: он обновит программу поверх старой, прогресс сохранится." --latest || gh release view "$T" >/dev/null
+          fi
+          gh release upload "$T" "$F" --clobber
