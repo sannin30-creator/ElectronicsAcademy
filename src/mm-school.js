@@ -21,51 +21,25 @@
 
   let ov = null, L = null, si = 0, S = null, scene = null, reading = null, stepDone = false, answered = false, hint = '', onDone = null, blown = '';
 
-  // ---------- рисунок мультиметра ----------
-  const SEC = { off: '#6b7280', dcv: '#f5b301', acv: '#fb923c', ohm: '#a78bfa', diode: '#34d399', dca: '#38bdf8', a10: '#ef4444', hfe: '#94a3b8' };
-  const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
-  const SP = { a: 'M3 0H17L15 3H5Z', b: 'M18 1L20 3V16L18 18L16 16V4Z', c: 'M18 20L20 22V35L18 37L16 35V23Z', d: 'M3 38H17L15 35H5Z', e: 'M2 20L4 22V35L2 37L0 35V22Z', f: 'M2 1L4 3V16L2 18L0 16V4Z', g: 'M3 19H17L15 17H5L3 19L5 21H15Z' };
-  function lcd(text, on) {
-    // 4 цифры; перебор «1» прижат влево
-    const t = String(text || ''); let o = '';
-    const toks = []; for (let i = 0; i < t.length; i++) { const c = t[i]; if (c === ',' || c === '.') { if (toks.length) toks[toks.length - 1].dp = true; } else toks.push({ c }); }
-    const neg = toks.length && (toks[0].c === '−' || toks[0].c === '-'); if (neg) toks.shift();
-    const over = t === '1', n = 4, start = over ? 0 : Math.max(0, n - toks.length);
-    for (let i = 0; i < n; i++) {
-      const tk = toks[i - start], x = 20 + i * 36; let segs = '';
-      if (tk && /\d/.test(tk.c)) segs = SEG[+tk.c];
-      o += `<g transform="translate(${x} 22) scale(1.05)">` + Object.keys(SP).map((k) => `<path d="${SP[k]}" fill="${segs.includes(k) ? '#1b2418' : 'rgba(27,36,24,.07)'}"/>`).join('') + (tk && tk.dp ? '<circle cx="23" cy="36" r="2.2" fill="#1b2418"/>' : '') + '</g>';
+  // ---------- рисунок мультиметра: общий модуль MMMeter (тот же прибор в школе, мастерской, лаборатории и на поле) ----------
+  // Куда нажать дальше: показывается только после нажатия на «💡 Подсказка», чтобы не выдавать ответ сразу.
+  function target() {
+    const out = { dial: '', jack: '', pts: [] }; if (!hint || stepDone || !L) return out; const s = L.steps[si]; if (!s) return out;
+    const sp = s.t === 'task' ? (s.sp || {}) : s.t === 'dial' ? { dial: s.d } : null;
+    if (sp) {
+      const want = Array.isArray(sp.dial) ? sp.dial[0] : sp.dial;
+      if (want && M.DIAL[want] && !M.dialMatch(sp.dial, S.dial)) out.dial = want;
+      else if (sp.rj && S.redJack !== sp.rj) out.jack = sp.rj;
+      else if (sp.red && S.red !== sp.red) out.pts.push(sp.red);
+      else if (sp.black && S.black !== sp.black) out.pts.push(sp.black);
     }
-    if (on && neg) o += '<rect x="6" y="38" width="12" height="4" fill="#1b2418"/>';
-    return o;
+    if (s.t === 'act') { const J = { jackB: 'COM', jackR: 'VOM', jack10: 'A10' }[s.id]; if (J) out.jack = J; }
+    return out;
   }
-  const lbl = (d) => (d.kind === 'off' ? 'OFF' : d.kind === 'diode' ? '▶|' : d.kind === 'hfe' ? 'hFE' : d.label);
   function meterSvg() {
-    const d = M.DIAL[S.dial], on = d.kind !== 'off', cx = 130, cy = 262, R = 90, txt = reading && on ? reading.text : '';
-    let dial = '', hot = '';
-    M.DIALS.forEach((x) => {
-      const a = (x.angle - 90) * Math.PI / 180, px = cx + R * Math.cos(a), py = cy + R * Math.sin(a), sel = x.id === S.dial;
-      dial += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="12.5" fill="${SEC[x.kind]}" opacity="${sel ? 0.95 : 0.28}"/><text x="${px.toFixed(1)}" y="${(py + 3).toFixed(1)}" text-anchor="middle" font-size="${lbl(x).length > 4 ? 6.4 : 8}" font-weight="800" fill="${sel ? '#101010' : '#f4f4f4'}" pointer-events="none">${esc(lbl(x))}</text>`;
-      hot += `<circle data-dial="${x.id}" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="15" fill="transparent" style="cursor:pointer"><title>${esc(M.dialName(x.id))}</title></circle>`;
-    });
-    const rot = d.angle, jk = (id, x, name, col) => {
-      const cur = S.redJack === id ? 'red' : S.blackJack === id ? 'black' : '';
-      return `<g data-jack="${id}" style="cursor:pointer"><circle cx="${x}" cy="468" r="18" fill="#0d0f12" stroke="${col}" stroke-width="3"/><circle cx="${x}" cy="468" r="9" fill="#050607"/>${cur ? `<circle cx="${x}" cy="468" r="14" fill="${cur === 'red' ? '#e0353f' : '#2a2a30'}" stroke="#fff" stroke-width="1.5"/><circle cx="${x}" cy="468" r="5" fill="#d9d9d9"/>` : ''}<text x="${x}" y="498" text-anchor="middle" font-size="11" font-weight="800" fill="#f4f4f4">${name}</text></g>`;
-    };
-    const warn = S.fuseOk ? '' : '<text x="130" y="95" text-anchor="middle" font-size="9" font-weight="800" fill="#b91c1c">ПРЕДОХРАНИТЕЛЬ СГОРЕЛ</text>';
-    return `<svg viewBox="0 0 260 520" class="mm-meter-svg"><defs><linearGradient id="mmY" x1="0" x2="1"><stop offset="0" stop-color="#f6c32a"/><stop offset=".5" stop-color="#ffd84d"/><stop offset="1" stop-color="#e0a900"/></linearGradient><linearGradient id="mmL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cdd8bf"/><stop offset="1" stop-color="#a6b698"/></linearGradient><radialGradient id="mmK" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#4b5058"/><stop offset="1" stop-color="#14171b"/></radialGradient></defs>
-      <rect x="4" y="4" width="252" height="512" rx="28" fill="#15181c"/><rect x="12" y="12" width="236" height="496" rx="22" fill="url(#mmY)"/>
-      <rect x="26" y="26" width="208" height="108" rx="10" fill="#1a1d21"/><rect x="34" y="34" width="192" height="92" rx="6" fill="url(#mmL)"/>
-      <g transform="translate(34 44)" opacity="${on ? 1 : 0.35}">${lcd(txt, on)}</g>
-      <text x="40" y="52" font-size="8.5" font-weight="800" fill="#1b2418" opacity="${on ? 0.8 : 0.2}">${on ? (d.kind === 'acv' ? 'AC' : d.kind === 'dcv' || d.kind === 'dca' || d.kind === 'a10' ? 'DC' : '') : ''}</text>
-      <text x="220" y="116" text-anchor="end" font-size="11" font-weight="800" fill="#1b2418" opacity="${on ? 0.85 : 0}">${esc(reading ? reading.unit : '')}</text>
-      ${reading && reading.beep && on ? '<text x="46" y="116" font-size="13" fill="#1b2418">)))</text>' : ''}${warn}
-      <text x="130" y="148" text-anchor="middle" font-size="11" font-weight="900" fill="#1a1a1a" letter-spacing="2">DT-830 · EA</text>
-      <circle cx="${cx}" cy="${cy}" r="116" fill="#15181c" opacity=".92"/>${dial}
-      <g style="transition:transform .35s cubic-bezier(.3,1.4,.5,1);transform-origin:${cx}px ${cy}px;transform:rotate(${rot}deg)"><circle cx="${cx}" cy="${cy}" r="52" fill="url(#mmK)" stroke="#05070a" stroke-width="3"/><path d="M${cx - 6} ${cy - 52}L${cx} ${cy - 84}L${cx + 6} ${cy - 52}Z" fill="#ffd84d" stroke="#6b5200" stroke-width="1.5"/><circle cx="${cx}" cy="${cy}" r="30" fill="none" stroke="#2c3138" stroke-width="2"/></g>${hot}
-      <circle data-dial-step="1" cx="${cx - 70}" cy="${cy + 112}" r="0" fill="none"/>
-      ${jk('A10', 52, '10A', '#ef4444')}${jk('COM', 130, 'COM', '#9ca3af')}${jk('VOM', 208, 'VΩmA', '#ef4444')}
-      <text x="130" y="436" text-anchor="middle" font-size="8.5" fill="#1a1a1a" font-weight="800">200mA · FUSED · MAX 600V</text></svg>`;
+    const on = M.DIAL[S.dial].kind !== 'off';
+    const tg = target();
+    return MMMeter.svg({ dial: S.dial, text: reading && on ? reading.text : '', unit: reading ? reading.unit : '', beep: !!(reading && reading.beep), redJack: S.redJack, blackJack: S.blackJack, fuseOk: S.fuseOk, mood: stepDone ? 'happy' : (blown || (reading && reading.over && false) ? 'oops' : ''), pulseDial: tg.dial, pulseJack: tg.jack });
   }
 
   // ---------- рисунки предметов ----------
@@ -98,12 +72,12 @@
   const DEFS = '<defs><linearGradient id="mmS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3f4f6"/><stop offset=".5" stop-color="#9ca3af"/><stop offset="1" stop-color="#d1d5db"/></linearGradient><linearGradient id="mmG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset=".55" stop-color="#d4a017"/><stop offset="1" stop-color="#92650a"/></linearGradient><radialGradient id="mmGlow"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".9"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/></radialGradient></defs>';
   const swOn = (o) => (S.sw[o.id] !== undefined ? S.sw[o.id] : !!o.on);
   function sceneSvg() {
-    const pos = {}; let body = '', lines = '', marks = '', lbls = '';
+    const pos = {}; let body = '', lines = '', marks = '', lbls = ''; const tg = target(), live = !!(reading && reading.lit && reading.lit.length);
     scene.objs.forEach((o) => { const a = art(o, { sw: swOn, held: (x) => !!S.held[x.id], lit: (x) => !!(reading && reading.lit && reading.lit.includes(x.id)) }); a.pts.forEach((p) => { pos[o.id + '.' + p.name] = [o.x + p.x, o.y + p.y]; }); body += `<g transform="translate(${o.x} ${o.y})">${a.svg}</g>`; o._pts = a.pts; });
-    (scene.links || []).forEach(([p, q]) => { const A = pos[p], B = pos[q]; if (!A || !B) return; const my = Math.max(A[1], B[1]) + 34; lines += `<path d="M${A[0]} ${A[1]}C${A[0]} ${my} ${B[0]} ${my} ${B[0]} ${B[1]}" stroke="#0b0f14" stroke-width="7" fill="none"/><path d="M${A[0]} ${A[1]}C${A[0]} ${my} ${B[0]} ${my} ${B[0]} ${B[1]}" stroke="${/\.n$|\.k$|\.b$/.test(p) && /n$/.test(p) ? '#374151' : '#c2410c'}" stroke-width="4" fill="none"/>`; });
+    (scene.links || []).forEach(([p, q]) => { const A = pos[p], B = pos[q]; if (!A || !B) return; const my = Math.max(A[1], B[1]) + 34; lines += `<path d="M${A[0]} ${A[1]}C${A[0]} ${my} ${B[0]} ${my} ${B[0]} ${B[1]}" stroke="#0b0f14" stroke-width="7" fill="none"/><path d="M${A[0]} ${A[1]}C${A[0]} ${my} ${B[0]} ${my} ${B[0]} ${B[1]}" stroke="${/\.n$|\.k$|\.b$/.test(p) && /n$/.test(p) ? '#374151' : '#c2410c'}" stroke-width="4" fill="none"/><path d="M${A[0]} ${A[1] - 1}C${A[0]} ${my - 1} ${B[0]} ${my - 1} ${B[0]} ${B[1] - 1}" stroke="rgba(255,255,255,.28)" stroke-width="1.3" fill="none"/>${live ? `<path d="M${A[0]} ${A[1]}C${A[0]} ${my} ${B[0]} ${my} ${B[0]} ${B[1]}" stroke="#ffd65a" stroke-width="3.4" stroke-dasharray="1.5 15" stroke-linecap="round" fill="none" class="mm-flow"/>` : ''}`; });
     scene.objs.forEach((o) => o._pts.forEach((p) => {
       const id = o.id + '.' + p.name, X = o.x + p.x, Y = o.y + p.y, r = S.red === id, b = S.black === id;
-      marks += `<g data-pt="${id}" style="cursor:pointer"><circle cx="${X}" cy="${Y}" r="20" fill="transparent"/><circle cx="${X}" cy="${Y}" r="9" fill="${r ? '#e0353f' : b ? '#111' : 'rgba(255,214,90,.25)'}" stroke="${r || b ? '#fff' : '#ffd65a'}" stroke-width="2.2" class="${r || b ? '' : 'mm-pulse'}"/>${r || b ? `<text x="${X}" y="${Y + 3.5}" text-anchor="middle" font-size="9" font-weight="900" fill="#fff" pointer-events="none">${r ? '+' : '−'}</text>` : ''}</g>`;
+      marks += `<g data-pt="${id}" style="cursor:pointer">${tg.pts.includes(id) ? `<circle cx="${X}" cy="${Y}" r="17" fill="none" stroke="#38e8ff" stroke-width="3" class="mm-ring" pointer-events="none"/>` : ''}<circle cx="${X}" cy="${Y}" r="20" fill="transparent"/><circle cx="${X}" cy="${Y}" r="9" fill="${r ? '#e0353f' : b ? '#111' : 'rgba(255,214,90,.25)'}" stroke="${r || b ? '#fff' : '#ffd65a'}" stroke-width="2.2" class="${r || b ? '' : 'mm-pulse'}"/>${r || b ? `<text x="${X}" y="${Y + 3.5}" text-anchor="middle" font-size="9" font-weight="900" fill="#fff" pointer-events="none">${r ? '+' : '−'}</text>` : ''}</g>`;
       if (p.lab && labelsOn) lbls += `<text x="${X + p.dx}" y="${Y + p.dy}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff" stroke="#0b0f14" stroke-width="3" paint-order="stroke" pointer-events="none">${esc(p.lab)}</text>`;
     }));
     const note = scene.objs.length ? '' : '<text x="220" y="150" text-anchor="middle" font-size="15" fill="#9fb4d0">В этом уроке предметов нет — работаем с самим прибором</text>';
@@ -184,7 +158,7 @@
     else if (s.t === 'quiz') { h += `<div class="mm-quiz"><h3>${s.q}</h3><div class="mm-opts">${s.a.map((o, i) => `<button class="mm-opt${answered ? (i === s.c ? ' right' : ' dim') : ''}" data-mm="ans" data-i="${i}"${answered ? ' disabled' : ''}>${esc(o)}</button>`).join('')}</div><div class="mm-why">${okMsg || ''}</div></div><div class="mm-foot">${answered ? '<button class="btn primary" data-mm="next">Дальше ▶</button>' : ''}</div>`; }
     else {
       const label = s.k || (s.t === 'dial' ? 'Поверни ручку мультиметра' : s.t === 'task' ? 'Поставь режим и щупы' : 'Сделай, как сказано');
-      h += `<div class="mm-say"><span class="mm-mascot">🧑‍🔧</span><div class="mm-txt">${para(s.x)}</div></div><div class="mm-task${stepDone ? ' ok' : ''}"><b>${stepDone ? '✅' : '🎯'} Задание:</b> ${stepDone ? '' : label}${stepDone ? `<div class="mm-okmsg">${okMsg || ''}</div>` : (hint ? `<div class="mm-hint">💡 ${hint}</div>` : '')}</div><div class="mm-foot">${stepDone ? '<button class="btn primary" data-mm="next">Дальше ▶</button>' : '<button class="btn inline" data-mm="skip">Пропустить задание</button>'}</div>`;
+      h += `<div class="mm-say"><span class="mm-mascot">🧑‍🔧</span><div class="mm-txt">${para(s.x)}</div></div><div class="mm-task${stepDone ? ' ok' : ''}"><b>${stepDone ? '✅' : '🎯'} Задание:</b> ${stepDone ? '' : label}${stepDone ? `<div class="mm-okmsg">${okMsg || ''}</div>` : (hint ? `<div class="mm-hint">💡 ${hint}</div>` : '')}</div><div class="mm-foot">${stepDone ? '<button class="btn primary" data-mm="next">Дальше ▶</button>' : '<button class="btn inline" data-mm="hint">💡 Подсказка</button><button class="btn inline" data-mm="skip">Пропустить задание</button>'}</div>`;
     }
     card.innerHTML = h;
     const an = $('mmAnim'); if (an && window.GuideAnim && window.GuideAnim[L.anim]) { killAnim(); stopAnim = window.GuideAnim[L.anim](an); }
@@ -271,6 +245,7 @@
     if (a === 'lesson') { const id = t.dataset.id; if (!unlocked(id)) { sfx('bad'); return; } ov.classList.remove('nav-open'); return load(id); }
     if (a === 'again') return load(L.id);
     if (a === 'next') return advance();
+    if (a === 'hint') { const s = L.steps[si]; if (!s || stepDone) return; const sp = s.t === 'task' ? s.sp : s.t === 'dial' ? { dial: s.d } : null; hint = (sp && M.hintTask(sp, S)) || actHint(s) || 'Прочитай задание ещё раз и посмотри, что уже сделано.'; sfx('tick'); renderCard(); return renderStage(); }
     if (a === 'skip') { stepDone = true; sfx('tick'); return advance(); }
     if (a === 'ans') { if (answered) return; const s = L.steps[si], i = +t.dataset.i; answered = true; const ok = i === s.c; sfx(ok ? 'ok' : 'bad'); renderCard((ok ? '<b class="ok">Верно!</b> ' : '<b class="bad">Не совсем.</b> ') + (s.y || '')); document.querySelectorAll('.mm-opt').forEach((b, k) => { b.classList.add(k === s.c ? 'right' : k === i ? 'wrong' : 'dim'); }); return; }
     if (a === 'sel') { S.sel = t.dataset.p; return renderStage(); }

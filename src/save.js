@@ -50,13 +50,14 @@
       <div class="sv-row"><button class="btn" data-sv="file">⬇ Скачать файл сохранения</button><label class="btn sv-up">⬆ Загрузить из файла<input type="file" accept=".json,application/json" hidden></label></div>
       <details><summary>Код сохранения (для телефона)</summary><textarea class="sv-code" rows="4" readonly></textarea><div class="sv-row"><button class="btn inline" data-sv="copy">Скопировать код</button></div>
       <textarea class="sv-paste" rows="3" placeholder="Вставь сюда код сохранения и нажми «Восстановить»"></textarea><div class="sv-row"><button class="btn inline" data-sv="paste">Восстановить из кода</button></div></details>
-      <div class="sv-msg" role="status"></div></div>`;
+      <div class="sv-row"><button class="btn inline" data-sv="upd">🔄 Проверить обновление программы</button></div><div class="sv-msg" role="status"></div></div>`;
     document.body.appendChild(ov);
     const msg = (t2, bad) => { const m = ov.querySelector('.sv-msg'); m.textContent = t2; m.className = 'sv-msg' + (bad ? ' bad' : ''); };
     const done = (k) => { msg('Готово: восстановлено записей — ' + k + '. Перезагружаю…'); setTimeout(() => root.location.reload(), 900); };
     ov.addEventListener('click', (e) => {
       if (e.target === ov || e.target.closest('.sv-x')) { ov.remove(); return; }
       const b = e.target.closest('[data-sv]'); if (!b) return;
+      if (b.dataset.sv === 'upd') { ov.remove(); if (root.Updater) root.Updater.check(true); return; }
       try {
         if (b.dataset.sv === 'file') {
           const a = document.createElement('a'), d = new Date().toISOString().slice(0, 10);

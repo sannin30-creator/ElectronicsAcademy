@@ -62,14 +62,27 @@
     if (t === 'erase') say('Ластик: нажми на деталь или провод, чтобы убрать'); else if (t === 'hand') say('Рука: тяни детали; чтобы соединить, протяни провод от контакта к контакту');
   }
 
+  const labelOf = (b) => { const l = b.querySelector('.plabel'); return l ? l.textContent.trim() : b.textContent.replace(/^\S+\s/, ''); };
   function showParts() {
     const items = [...document.querySelectorAll('#palette button[data-type]')];
-    openSheet('<h3>Детали</h3><p class="fr-sub">Нажми — деталь появится на поле.</p><div class="fr-grid">' + items.map((b) => `<button class="fr-part" data-add="${b.dataset.type}"><span class="fr-ico">${window.EA.partSvg(b.dataset.type, {}, 'real')}</span><b>${esc(b.textContent.replace(/^\S+\s/, ''))}</b></button>`).join('') + '</div><button class="fr-btn" data-close>Закрыть</button>');
+    openSheet('<h3>Детали</h3><p class="fr-sub">Нажми — деталь появится на поле.</p><div class="fr-grid">' + items.map((b) => `<button class="fr-part" data-add="${b.dataset.type}"><span class="fr-ico">${window.EA.partSvg(b.dataset.type, {}, 'real')}</span><b>${esc(labelOf(b))}</b></button>`).join('') + '</div><button class="fr-btn" data-close>Закрыть</button>');
   }
 
+  // «Новые детали» урока: детали заготовки, которых не было в более ранних уроках, с картинкой и аналогией из справочника
+  function newParts(l) {
+    const L = window.Lessons.LESSONS, idx = L.indexOf(l), types = (a) => [...new Set((a.starter || []).map((x) => x[0]))];
+    const seen = new Set(); L.slice(0, idx).forEach((x) => types(x).forEach((t) => seen.add(t)));
+    let now = types(l).filter((t) => !seen.has(t)); if (!now.length) now = types(l).slice(0, 3);
+    return now.slice(0, 4).map((t) => {
+      const b = document.querySelector('#palette button[data-type="' + t + '"]'), st = window.LibStory && window.LibStory.STORY[t], an = st && st.analogy ? String(st.analogy.text).split(/(?<=[.!?])\s/)[0] : '';
+      return { t, name: b ? labelOf(b) : t, an };
+    });
+  }
+  const starsN = () => (hintN === 0 ? 3 : hintN <= 2 ? 2 : 1);
   function showHow() {
-    const l = lessonNow();
+    const l = lessonNow(), np = newParts(l);
     openSheet(`<small class="fr-sub">${esc(topS.textContent)}</small><h3>${esc(l.title)}</h3>
+      ${np.length ? `<h4>Новые детали</h4><div class="fr-new">${np.map((x) => `<div class="fr-newc"><span class="fr-ico">${window.EA.partSvg(x.t, {}, 'real')}</span><div><b>${esc(x.name)}</b>${x.an ? `<small>${esc(x.an)}</small>` : ''}</div></div>`).join('')}</div>` : ''}
       <h4>Что делать</h4><p>${esc(l.goal)}</p>
       <h4>Задания</h4><ul class="fr-tasks">${tasks().map((t) => `<li class="${t.done ? 'd' : ''}">${esc(t.text)}</li>`).join('')}</ul>
       <h4>Как это работает</h4>${l.theory.map((p) => `<p>${esc(p)}</p>`).join('')}
@@ -102,7 +115,7 @@
   function showDone() {
     const l = lessonNow(), t = $('lDone').textContent;
     window.EA.progress();
-    openSheet(`<small class="fr-sub">${l.stars ? 'Головоломка' : 'Урок'} решён</small><h2 class="fr-win">Работает! ✨</h2><div class="fr-stars">★★★</div><p>${esc(t)}</p><div class="fr-row"><button class="fr-btn ghost" data-close>Поиграть</button><button class="fr-btn" data-act="next">Дальше</button></div>`);
+    openSheet(`<small class="fr-sub">${l.stars ? 'Головоломка' : 'Урок'} решён</small><h2 class="fr-win">Работает! ✨</h2><div class="fr-stars" title="Меньше подсказок — больше звёзд">${'★'.repeat(starsN())}${'☆'.repeat(3 - starsN())}</div><ul class="fr-tasks">${tasks().map((x) => `<li class="d">${esc(x.text)}</li>`).join('')}</ul><p>${esc(t)}</p><div class="fr-row"><button class="fr-btn ghost" data-close>Поиграть</button><button class="fr-btn" data-act="next">Дальше</button></div>`);
   }
 
   function onClick(e) {

@@ -32,7 +32,7 @@
   };
   function w(a, ai, b, bi) { EA.addWireBetween(a, ai, b, bi); }
 
-  let panel = null, isOpen = false, selType = 'resistor', selVal = {}, qty = 1, probeMode = true, mode = 'V', red = null, black = null, target = null, reading = null, rCache = { key: '', val: null }, lastText = '', warn = '';
+  let mdial = null, panel = null, isOpen = false, selType = 'resistor', selVal = {}, qty = 1, probeMode = true, mode = 'V', red = null, black = null, target = null, reading = null, rCache = { key: '', val: null }, lastText = '', warn = '';
 
   const exists = (p) => p && EA.snapshot().items.some((i) => i.id === p.id);
 
@@ -98,8 +98,8 @@
   function paintLcd() {
     const l = $('labLcd'); if (!l || !reading) return;
     if (window.Instruments) {
-      const key = mode + '|' + reading.text + '|' + (reading.beep ? 1 : 0) + (red || black ? 1 : 0);
-      if (l.dataset.key !== key) { const f = Instruments.fromText(reading.text); l.dataset.key = key; l.innerHTML = Instruments.multimeter({ mode, num: f.num, unit: f.unit, beep: !!reading.beep, probes: !!(red || black), attrs: { V: 'data-m="V"', A: 'data-m="A"', R: 'data-m="R"' } }); if (reading.beep) sfx('beep'); }
+      const key = mode + '|' + mdial + '|' + reading.text + '|' + (reading.beep ? 1 : 0) + (red || black ? 1 : 0);
+      if (l.dataset.key !== key) { const f = Instruments.fromText(reading.text); l.dataset.key = key; l.innerHTML = Instruments.multimeter({ mode, dial: mdial && window.MMMeter && MMMeter.modeOf(mdial) === mode ? mdial : null, num: f.num, unit: f.unit, beep: !!reading.beep, probes: !!(red || black), attrs: { V: 'data-m="V"', A: 'data-m="A"', R: 'data-m="R"' } }); if (reading.beep) sfx('beep'); }
     } else if (l.textContent !== reading.text) { l.textContent = reading.text; if (reading.beep) sfx('beep'); }
     l.classList.toggle('bad', !!reading.bad); l.classList.toggle('beep', !!reading.beep);
     const h = $('labHint'); if (h && h.textContent !== reading.hint) h.textContent = reading.hint || '';
@@ -137,6 +137,8 @@
   function build() {
     panel = document.createElement('div'); panel.id = 'lab'; panel.hidden = true; document.body.appendChild(panel);
     panel.addEventListener('click', (e) => {
+      const dd = e.target.closest('[data-dial]');
+      if (dd) { const md = MMMeter.modeOf(dd.dataset.dial); if (md === 'V' || md === 'A' || md === 'R') { mode = md; mdial = dd.dataset.dial; rCache.key = ''; probeMode = true; sfx('tick'); render(); EA.redraw(); } return; }
       const t = e.target.closest('button'); if (!t) return;
       if (t.id === 'labX') return toggle(false);
       if (t.dataset.t) { selType = t.dataset.t; render(); return; }
@@ -148,7 +150,7 @@
       }
       if (t.dataset.kit) { KITS[t.dataset.kit].build(); sfx('ok'); render(); return; }
       if (t.id === 'labClear') { EA.clearAll(); red = black = target = null; sfx('off'); render(); return; }
-      if (t.dataset.m) { mode = t.dataset.m; rCache.key = ''; probeMode = true; render(); EA.redraw(); return; }
+      if (t.dataset.m) { mode = t.dataset.m; mdial = null; rCache.key = ''; probeMode = true; render(); EA.redraw(); return; }
       if (t.id === 'labProbe') { probeMode = !probeMode; render(); return; }
       if (t.id === 'labReset') { red = black = target = null; render(); EA.redraw(); return; }
     });

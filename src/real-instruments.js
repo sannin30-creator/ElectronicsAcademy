@@ -39,6 +39,8 @@
   const SECT = { off: 0, V: 52, A: 128, R: -52, diode: -128 };
   function multimeter(o) {
     o = o || {};
+    if (root.MMMeter) return root.MMMeter.render(o); // единый прибор DT-830 · EA
+
     const mode = o.mode || 'V', ang = SECT[mode] !== undefined ? SECT[mode] : 0, A = o.attrs || {}, id = 'mm' + (++uid);
     const num = o.num === undefined || o.num === null ? '' : String(o.num), unit = o.unit || '';
     const lcdOn = mode !== 'off';

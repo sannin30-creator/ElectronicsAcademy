@@ -46,3 +46,17 @@ t('измерение: переменное и постоянное в розе�
   assert(parseFloat(ac.text.replace(',', '.')) > 200); assert(Math.abs(parseFloat(dc.text.replace(',', '.'))) < 5);
 });
 console.log('Тестов школы мультиметра: ' + n);
+
+// ---- единый мультиметр (MMMeter) ----
+global.self = global;
+const MM = require('../src/mm-meter.js');
+t('единый прибор: разбор показаний и подбор предела', () => {
+  assert.strictEqual(MM.parse('12,3 мА').value, 0.0123); assert.strictEqual(MM.parse('150 мкА').value, 0.00015); assert.strictEqual(MM.parse('4,7 кОм').value, 4700);
+  assert.strictEqual(MM.dialFor('V', 1.57), 'DCV20'); assert.strictEqual(MM.dialFor('V', 0.1), 'DCV200m'); assert.strictEqual(MM.dialFor('R', 4700), 'OHM20k'); assert.strictEqual(MM.dialFor('A', 0.0123), 'DCA20m');
+  assert.strictEqual(MM.modeOf('DCV20'), 'V'); assert.strictEqual(MM.modeOf('OHM2000'), 'R'); assert.strictEqual(MM.modeOf('DCA200m'), 'A');
+});
+t('единый прибор: ручной малый предел даёт «1», переменное на постоянном = 0', () => {
+  const over = MM.render({ mode: 'V', dial: 'DCV200m', num: '9.00', unit: 'V' }), ok = MM.render({ mode: 'V', num: '9.00', unit: 'V' }), ac = MM.render({ mode: 'V', dial: 'ACV200', num: '9.00', unit: 'V' });
+  assert(over.includes('data-dial="DCV200m"') && over !== ok && ac !== ok);
+  assert.strictEqual(MM.render({ mode: 'V', num: '9.00', unit: 'V', attrs: { V: 'data-mm="voltage"' } }).includes('data-mm="voltage"'), true);
+});

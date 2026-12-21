@@ -19,7 +19,7 @@
 
   let ov = null, body = null;
   let view = 'orders', job = null, dev = null, res = null;
-  let caseOpen = false, board = 0, mode = 'V', blackSel = false, probe = { red: null, black: null }, first = null, reading = null, popup = null, logs = [], msg = '', raf = 0, last = 0, ang = {}, busy = false;
+  let mdial = null, caseOpen = false, board = 0, mode = 'V', blackSel = false, probe = { red: null, black: null }, first = null, reading = null, popup = null, logs = [], msg = '', raf = 0, last = 0, ang = {}, busy = false;
 
   const SC = window.RepairScene;
   let use3d = true, scene3d = null;
@@ -367,7 +367,7 @@
     const rd = reading ? reading.text : '— — —';
     const hintTxt = mode === 'V' ? (blackSel ? 'Нажми точку для красного щупа, затем для чёрного.' : 'Красный щуп — на вывод детали. Чёрный — автоматически на минус батареи.') : 'Омметр: прибор должен быть выключен. Нажми два вывода: красный, затем чёрный. Писк = цепь целая.';
     const rf = window.Instruments ? Instruments.fromText(rd) : { num: '', unit: '' };
-    const meter = `<div class="rp-meter2"><div class="mm-real">${window.Instruments ? Instruments.multimeter({ mode: mode === 'V' ? 'V' : 'R', num: reading ? rf.num : '', unit: reading ? rf.unit : '', beep: !!(reading && reading.beep), probes: !!probe.red, attrs: { V: 'data-act="mode" data-m="V"', R: 'data-act="mode" data-m="R"' } }) : ''}</div>${mode === 'V' ? `<label class="rp-chk"><input type="checkbox" data-blk ${blackSel ? 'checked' : ''}> чёрный щуп ставлю сам</label>` : ''}<small class="mm-hint">${hintTxt}</small></div>`;
+    const meter = `<div class="rp-meter2"><div class="mm-real">${window.Instruments ? Instruments.multimeter({ mode: mode === 'V' ? 'V' : 'R', dial: mdial && window.MMMeter && MMMeter.modeOf(mdial) === (mode === 'V' ? 'V' : 'R') ? mdial : null, num: reading ? rf.num : '', unit: reading ? rf.unit : '', beep: !!(reading && reading.beep), probes: !!probe.red, attrs: { V: 'data-act="mode" data-m="V"', R: 'data-act="mode" data-m="R"' } }) : ''}</div>${mode === 'V' ? `<label class="rp-chk"><input type="checkbox" data-blk ${blackSel ? 'checked' : ''}> чёрный щуп ставлю сам</label>` : ''}<small class="mm-hint">${hintTxt}</small></div>`;
     const log = logs.length ? '<div class="rp-log">' + logs.slice(-4).map((l) => '<div>' + esc(l) + '</div>').join('') + '</div>' : '';
     let pop = '';
     if (popup !== null) pop = partPopup(popup);
@@ -639,7 +639,7 @@
     if (false) { caseOpen = !caseOpen; popup = null; sfx('screw'); if (caseOpen) { sfx('snap'); setMsg('Корпус открыт. Перед ремонтом лучше выключить прибор.'); } return render(); }
     if (a === 'bcheck') { job.checked = job.checked || {}; if (!job.checked[board]) { job.checked[board] = true; job.hints += 0; job.spent += 10; } sfx('beep'); const ok = boardOk(board); setMsg(ok ? '✅ Плата «' + dev.boards[board] + '» работает исправно.' : '❌ На плате «' + dev.boards[board] + '» есть неисправность.'); return render(); }
     if (a === 'board') { board = +t.dataset.k; popup = null; sfx('tick'); return render(); }
-    if (a === 'mode') { mode = t.dataset.m; probe = { red: null, black: null }; first = null; reading = null; return render(); }
+    if (a === 'mode') { mode = t.dataset.m; mdial = t.dataset.dial || null; probe = { red: null, black: null }; first = null; reading = null; return render(); }
     if (a === 'pin' && tool === 'iron') { e.stopPropagation(); return; }
     if (a === 'pin') { e.stopPropagation(); return pinClick(+t.dataset.i, +t.dataset.p); }
     if (a === 'tool') { tool = t.dataset.t; sfx({ meter: 'probe', loupe: 'loupe', iron: 'iron', tweez: 'tweezers' }[tool]); setMsg({ meter: 'Мультиметр в руке: нажимай на выводы.', loupe: 'Лупа: ищи трещины пайки и окисление (оранжевая рамка — деталь с видимым дефектом).', iron: 'Паяльник нагрет. Прижми жало к выводу и держи, пока припой не расплавится.', tweez: 'Пинцет: нажми на деталь — маркировка. Деталь без пайки можно двигать.' }[tool]); return render(); }

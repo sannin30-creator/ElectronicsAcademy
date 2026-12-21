@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, session, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, session, ipcMain, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -29,7 +29,8 @@ function createWindow() {
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.js') }
   });
   win.once('ready-to-show', () => win.show());
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  // ссылки на релизы GitHub (обновление) открываются в обычном браузере, остальное блокируется
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\/(github\.com|objects\.githubusercontent\.com)\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file://')) e.preventDefault(); });
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type !== 'keyDown') return;

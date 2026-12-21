@@ -28,3 +28,16 @@ ok(fs.statSync(path.join(root, 'android-signing', 'ea-release.jks')).size > 1000
 const wf = fs.readFileSync(path.join(root, '.github', 'workflows', 'android.yml'), 'utf8');
 ok(/android-patch\.js/.test(wf) && /gh release/.test(wf) && /contents: write/.test(wf), 'workflow правит gradle и публикует релиз');
 console.log('update: ' + n + ' проверок OK');
+
+// ---- обновление программы на ПК ----
+{
+  const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+  const win = fs.readFileSync(path.join(root, '.github/workflows/windows.yml'), 'utf8');
+  assert(/contents:\s*write/.test(win), 'windows.yml: нужен доступ на запись для релиза');
+  assert(/gh release (create|upload)/.test(win) && /Setup\*\.exe/.test(win), 'windows.yml должен публиковать установщик в релиз');
+  const upd = fs.readFileSync(path.join(root, 'src/updater.js'), 'utf8');
+  assert(/eaSave/.test(upd) && /\.exe/.test(upd), 'updater.js: проверка и для ПК (.exe)');
+  const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
+  assert(/shell\.openExternal/.test(main), 'main.js: ссылка на релиз открывается в браузере');
+  console.log('ok - обновление на ПК: релиз из Actions, проверка в программе, открытие ссылки');
+}

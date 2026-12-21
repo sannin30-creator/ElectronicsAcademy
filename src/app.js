@@ -423,6 +423,7 @@ $('lPrev').onclick = () => stepLesson(-1);
 $('lNext').onclick = () => stepLesson(1);
 $('lStart').onclick = () => { loadStarter(); renderLesson(); };
 
+let meterDial = null; // ручной предел мультиметра (null = подбирается сам)
 function updateMeter() {
   const mode = $('meter').value;
   const sel = ui.sel && ui.sel.kind === 'item' ? item(ui.sel.id) : null;
@@ -445,7 +446,7 @@ function updateMeter() {
   $('meterWhat').textContent = what; $('meterVal').textContent = val; $('meterInfo').textContent = info;
   if (window.Instruments && $('meterGfx')) {
     const f = Instruments.fromText(val), m = mode === 'voltage' ? 'V' : mode === 'current' ? 'A' : 'R';
-    $('meterGfx').innerHTML = Instruments.multimeter({ mode: m, num: f.num, unit: f.unit, attrs: { V: 'data-mm="voltage"', A: 'data-mm="current"', R: 'data-mm="resistance"' } });
+    $('meterGfx').innerHTML = Instruments.multimeter({ mode: m, dial: meterDial && MMMeter.modeOf(meterDial) === m ? meterDial : null, num: f.num, unit: f.unit, attrs: { V: 'data-mm="voltage"', A: 'data-mm="current"', R: 'data-mm="resistance"' } });
   }
   const pl = $('propLive');
   if (pl && sel && sel.type !== 'ground') { const c = report.sim.comps[sel.id]; pl.textContent = `U = ${S.fmtV(c.v)}, I = ${S.fmtA(Math.abs(c.i))}, P = ${(c.power || 0).toFixed(3)} Вт`; }
@@ -1202,8 +1203,8 @@ function setMode(m) {
 $('schematic').onclick = () => setMode('schematic');
 $('breadboard').onclick = () => setMode('real');
 $('paperBtn').onclick = () => setMode('paper');
-$('meter').onchange = updateMeter;
-if ($('meterGfx')) $('meterGfx').onclick = (e) => { const t = e.target.closest('[data-mm]'); if (t) { $('meter').value = t.dataset.mm; updateMeter(); if (window.Sound) Sound.sfx('tick'); } };
+$('meter').onchange = () => { meterDial = null; updateMeter(); };
+if ($('meterGfx')) $('meterGfx').onclick = (e) => { const t = e.target.closest('[data-mm]'); if (t) { $('meter').value = t.dataset.mm; meterDial = t.dataset.dial || null; updateMeter(); if (window.Sound) Sound.sfx('tick'); } };
 
 $('save').onclick = () => {
   const a = document.createElement('a');

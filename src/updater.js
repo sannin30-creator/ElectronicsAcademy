@@ -12,13 +12,15 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const get = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
   const set = (o) => { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(get(), o))); } catch (e) { /* не критично */ } };
-  const isApp = () => !!window.Capacitor || (window.Mobile && window.Mobile.on);
+  const isDesktop = () => !!window.eaSave; // Electron
+  const isApp = () => !!window.Capacitor || (window.Mobile && window.Mobile.on) || isDesktop();
+  const toast = (t) => { if (window.Mobile && window.Mobile.toast) return window.Mobile.toast(t); const d = document.createElement('div'); d.className = 'upd-toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); };
 
   function dialog(info) {
     const old = document.getElementById('updOv'); if (old) old.remove();
     const d = document.createElement('div'); d.id = 'updOv'; d.className = 'upd-ov';
     const apk = info.apk;
-    d.innerHTML = `<div class="upd-box"><h3>🔄 Доступна версия ${esc(info.version)}</h3><p>У вас ${esc(APP.version)}. Новая версия ставится поверх старой, удалять приложение и терять прогресс не нужно.</p>` +
+    d.innerHTML = `<div class="upd-box"><h3>🔄 Доступна версия ${esc(info.version)}</h3><p>У вас ${esc(APP.version)}. ${isDesktop() ? 'Скачай установщик и запусти его: он обновит программу поверх старой. Прогресс сохранится.' : 'Новая версия ставится поверх старой, удалять приложение и терять прогресс не нужно.'}</p>` +
       (info.notes ? `<p class="upd-n">${esc(info.notes).slice(0, 300)}</p>` : '') +
       `<div class="upd-b">${apk ? `<a class="btn primary" href="${esc(apk)}" target="_blank" rel="noopener">⬇ Скачать обновление</a>` : `<a class="btn primary" href="${esc(info.page)}" target="_blank" rel="noopener">Открыть страницу релиза</a>`}<button class="btn" id="updLater">Позже</button><button class="btn" id="updSkip">Пропустить эту версию</button></div></div>`;
     document.body.appendChild(d);
@@ -35,12 +37,12 @@
       clearTimeout(t); if (!r.ok) throw new Error('http ' + r.status);
       const j = await r.json(), v = String(j.tag_name || '').replace(/^v/, '');
       set({ at: Date.now() });
-      const asset = (j.assets || []).find((a) => /\.apk$/i.test(a.name));
+      const asset = (j.assets || []).find((a) => (isDesktop() ? /\.exe$/i.test(a.name) : /\.apk$/i.test(a.name)));
       const info = { version: v, apk: asset ? asset.browser_download_url : '', page: j.html_url, notes: j.body || '' };
       if (v && newer(v, APP.version)) { if (manual || get().skip !== v) dialog(info); return info; }
-      if (manual && window.Mobile) window.Mobile.toast('У вас последняя версия ' + APP.version);
+      if (manual) toast('У вас последняя версия ' + APP.version);
       return null;
-    } catch (e) { clearTimeout(t); if (manual && window.Mobile) window.Mobile.toast('Не удалось проверить обновление: нет сети?'); return null; }
+    } catch (e) { clearTimeout(t); if (manual) toast('Не удалось проверить обновление: нет сети или релиза ещё нет.'); return null; }
   }
   window.Updater = { check, newer, current: APP.version };
   const start = () => { if (isApp()) setTimeout(() => check(false), 2500); };
