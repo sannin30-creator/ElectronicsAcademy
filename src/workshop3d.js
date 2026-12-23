@@ -17,6 +17,9 @@
   const HV = (() => { const v = [LIGHT[0], LIGHT[1] + 0.25, LIGHT[2] + 1], l = Math.hypot(...v); return v.map((x) => x / l); })();
   // цвет грани: рассеянный свет + (gl) зеркальный блик
   const shade = (hex, n, gl) => { const k = 0.52 + 0.62 * Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]), sp = gl ? Math.pow(Math.max(0, n[0] * HV[0] + n[1] * HV[1] + n[2] * HV[2]), 9) * gl * 255 : 0, c = rgb(hex); return 'rgb(' + c.map((v) => clamp(Math.round(v * k + sp), 0, 255)).join(',') + ')'; };
+  // металл: у серебристых и серых круглых деталей — узкие яркие полосы отражений
+  const isMetal = (h) => { const c = rgb(h), mx = Math.max(...c), mn = Math.min(...c); return mx > 112 && mx < 240 && (mx - mn) / mx < 0.2; };
+  const shadeM = (hex, n) => { const az = Math.atan2(n[0], n[2]), dif = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]), band = (c0, p, a) => Math.pow(Math.max(0, Math.cos(az - c0)), p) * a, k = 0.46 + 0.5 * dif + band(0.75, 6, 0.16) - band(2.0, 4, 0.16) - band(-0.05, 14, 0.14), sp = 255 * (band(-0.75, 22, 0.42) + band(1.3, 40, 0.2)), c = rgb(hex); return 'rgb(' + c.map((v, i) => clamp(Math.round(v * k + sp + (i === 2 ? 5 : 0)), 0, 255)).join(',') + ')'; };
   // «фаски» и объём: светлая кромка сверху, затемнение у основания, блик на плоскостях
   const SIDE_FX = 'linear-gradient(180deg,rgba(255,255,255,.34) 0,rgba(255,255,255,.34) 1.1px,rgba(255,255,255,.07) 1.1px,rgba(255,255,255,0) 14px,rgba(0,0,0,0) calc(100% - 14px),rgba(0,0,0,.24) 100%),linear-gradient(90deg,rgba(255,255,255,.16) 0,rgba(255,255,255,0) 5px,rgba(0,0,0,0) calc(100% - 5px),rgba(0,0,0,.2) 100%),';
   const TOP_FX = 'linear-gradient(125deg,rgba(255,255,255,.17) 0,rgba(255,255,255,.03) 38%,rgba(255,255,255,0) 52%,rgba(0,0,0,.12) 100%),';
@@ -30,34 +33,57 @@
   // Каждая грань = отдельный слой для композитора, поэтому лишние грани сильно нагружают видеокарту.
   // LOD: 0 — полная, 1 — облегчённая (сенсорные/слабые устройства), 2 — минимальная. Выбирается ещё и автоматически по частоте кадров.
   let LOD = (() => { try { return (matchMedia('(pointer:coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4) ? 1 : 0; } catch (e) { return 0; } })();
-  const CAPS = [[8, 10, 14, 20], [6, 8, 10, 14], [5, 6, 8, 10]];
-  const segs = (r, n) => { const c = CAPS[Math.min(2, LOD)], cap = r < 3 ? c[0] : r < 8 ? c[1] : r < 20 ? c[2] : c[3]; return Math.max(5, Math.min(n, cap)); };
+  const CAPS = [[8, 12, 18, 30], [6, 8, 12, 18], [5, 6, 8, 10]];
+  const segs = (r, n) => { const c = CAPS[Math.min(2, LOD)], cap = r < 3 ? c[0] : r < 8 ? c[1] : r < 20 ? c[2] : c[3]; return Math.max(5, Math.min(n >= 12 && r >= 14 ? cap : n, cap)); };
   function face(parent, w, h, tf, bg, html) {
     const f = node('w3f'); f.style.width = w + 'px'; f.style.height = h + 'px'; f.style.margin = (-h / 2) + 'px 0 0 ' + (-w / 2) + 'px'; f.style.transform = tf;
     if (bg) f.style.background = bg; if (html) f.innerHTML = html; parent.appendChild(f); return f;
   }
   // параллелепипед; начало — центр нижней грани. o: top/side (цвет), topBg/topHtml, sideBg(fn)
+  // o.r — радиус вертикальных углов; o.rc = [лев.перед, прав.перед, прав.зад, лев.зад] — по углам. Крупные корпуса скругляются сами.
   function box(w, h, d, o) {
     o = o || {}; const g = node('w3o'), side = o.side || '#555', top = o.top || side; g.dataset.bx = w + ',' + h + ',' + d;
     const gl = o.gloss === undefined ? 0.35 : o.gloss, fx = o.flat ? false : true;
+    let rr = o.r !== undefined ? o.r : (w >= 70 && d >= 40 && h >= 4 ? 10 : 0);
+    const rc = LOD >= 2 ? [0, 0, 0, 0] : (o.rc || [rr, rr, rr, rr]).map((v) => Math.max(0, Math.min(v, w / 2, d / 2)));
+    const [a, b, c, e] = rc, round = a || b || c || e;
     const fT = face(g, w, d, `translate3d(0,${-h}px,0) rotateX(90deg)`, o.topBg || shade(top, NT, gl), o.topHtml);
-    const fF = face(g, w, h, `translate3d(0,${-h / 2}px,${d / 2}px)`, o.frontBg || shade(side, NF, gl), o.frontHtml);
-    const fB = face(g, w, h, `translate3d(0,${-h / 2}px,${-d / 2}px) rotateY(180deg)`, o.backBg || shade(side, NB));
-    const fR = face(g, d, h, `translate3d(${w / 2}px,${-h / 2}px,0) rotateY(90deg)`, shade(side, NR, gl));
-    const fL = face(g, d, h, `translate3d(${-w / 2}px,${-h / 2}px,0) rotateY(-90deg)`, shade(side, NL));
+    const fF = face(g, w - a - b, h, `translate3d(${(a - b) / 2}px,${-h / 2}px,${d / 2}px)`, o.frontBg || shade(side, NF, gl), o.frontHtml);
+    const fB = face(g, w - e - c, h, `translate3d(${(e - c) / 2}px,${-h / 2}px,${-d / 2}px) rotateY(180deg)`, o.backBg || shade(side, NB));
+    const fR = face(g, d - b - c, h, `translate3d(${w / 2}px,${-h / 2}px,${(c - b) / 2}px) rotateY(90deg)`, shade(side, NR, gl));
+    const fL = face(g, d - a - e, h, `translate3d(${-w / 2}px,${-h / 2}px,${(e - a) / 2}px) rotateY(-90deg)`, shade(side, NL));
+    if (round) {
+      const br = `${e}px ${c}px ${b}px ${a}px`; fT.style.borderRadius = br;
+      const K = LOD ? 2 : 3, da = 90 / K;
+      [[b, w / 2 - b, d / 2 - b, 0], [c, w / 2 - c, -d / 2 + c, 90], [e, -w / 2 + e, -d / 2 + e, 180], [a, -w / 2 + a, d / 2 - a, 270]].forEach(([r, cx, cz, a0]) => {
+        if (!r) return; const ch = 2 * r * Math.sin(da / 2 * rad) + 0.5, ap = r * Math.cos(da / 2 * rad), nv = (q) => [Math.sin(q * rad), 0, Math.cos(q * rad)];
+        for (let k = 0; k < K; k++) { const m = a0 + (k + 0.5) * da, q = face(g, ch, h, `translate3d(${cx}px,${-h / 2}px,${cz}px) rotateY(${m}deg) translateZ(${ap}px)`, `linear-gradient(90deg,${shade(side, nv(m - da / 2), gl)},${shade(side, nv(m + da / 2), gl)})`); if (fx && h >= 4) q.style.background = 'linear-gradient(180deg,rgba(255,255,255,.34) 0,rgba(255,255,255,.34) 1.1px,rgba(255,255,255,.07) 1.1px,rgba(255,255,255,0) 14px,rgba(0,0,0,0) calc(100% - 14px),rgba(0,0,0,.24) 100%),' + q.style.background; }
+      });
+    }
     if (fx && Math.min(w, d) >= 6 && h >= 1.2) withFx(fT, TOP_FX, 'inset 0 0 0 1px rgba(255,255,255,.28),inset 0 0 ' + Math.min(10, Math.max(w, d) / 8) + 'px rgba(0,0,0,.18)');
-    if (fx && h >= 4) { if (w >= 6) { withFx(fF, SIDE_FX); withFx(fB, SIDE_FX); } if (d >= 6) { withFx(fR, SIDE_FX); withFx(fL, SIDE_FX); } }
-    if (o.bottom) face(g, w, d, 'rotateX(-90deg)', shade(o.bottom, NT));
+    if (fx && h >= 4) { const sx = round ? SIDE_FX.slice(0, SIDE_FX.indexOf('linear-gradient(90deg')) : SIDE_FX; if (w >= 6) { withFx(fF, sx); withFx(fB, sx); } if (d >= 6) { withFx(fR, sx); withFx(fL, sx); } }
+    if (o.bottom) face(g, w, d, 'rotateX(-90deg)', shade(o.bottom, NT)).style.borderRadius = fT.style.borderRadius;
+    return g;
+  }
+  // угол стенки корпуса: четверть кольца (центр cx,cz; начальный угол a0)
+  function arcWall(cx, cz, R, wall, h, col, a0) {
+    const g = node('w3o'), K = LOD ? 2 : 3, da = 90 / K, ri = Math.max(1, R - wall), nv = (q) => [Math.sin(q * rad), 0, Math.cos(q * rad)];
+    for (let k = 0; k < K; k++) {
+      const m = a0 + (k + 0.5) * da, co = Math.cos(da / 2 * rad), tf = `translate3d(${cx}px,${-h / 2}px,${cz}px) rotateY(${m}deg)`, ch = 2 * R * Math.sin(da / 2 * rad) + 0.5;
+      face(g, ch, h, `${tf} translateZ(${R * co}px)`, `linear-gradient(180deg,rgba(255,255,255,.3) 0,rgba(255,255,255,0) 12px,rgba(0,0,0,0) calc(100% - 14px),rgba(0,0,0,.24) 100%),linear-gradient(90deg,${shade(col, nv(m - da / 2), 0.35)},${shade(col, nv(m + da / 2), 0.35)})`);
+      face(g, 2 * ri * Math.sin(da / 2 * rad) + 0.5, h, `${tf} translateZ(${ri * co}px) rotateY(180deg)`, shade(col, nv(m + 180)));
+      face(g, ch, wall + 0.5, `translate3d(${cx}px,${-h}px,${cz}px) rotateY(${m}deg) translateZ(${(R - wall / 2) * co}px) rotateX(90deg)`, shade(col, NT, 0.35));
+    }
     return g;
   }
   // вертикальный цилиндр (n граней); o.sideBg(f) — фон боковой грани с учётом света
   function cyl(r, h, n, o) {
     n = segs(r, n); o = o || {}; const g = node('w3o'), side = o.side || '#888', ch = 2 * r * Math.sin(Math.PI / n) + 0.6, ap = r * Math.cos(Math.PI / n); g.dataset.cy = r + ',' + h + ',' + (o.liquid ? 2 : (o.open || o.top === false ? 1 : 0));
-    const gl = o.gl === undefined ? 0.9 : o.gl, hw = 180 / n, big = h >= 5 && r >= 2.5;
+    const gl = o.gl === undefined ? 0.9 : o.gl, hw = 180 / n, big = h >= 5 && r >= 2.5, met = o.metal !== false && !o.sideBg && !o.tex && r >= 4 && h >= 3 && isMetal(side), sc = (v) => met ? shadeM(side, v) : shade(side, v, gl);
     for (let k = 0; k < n; k++) {
       const a = k * 360 / n, nx = Math.sin(a * rad), nz = Math.cos(a * rad), nl = [Math.sin((a - hw) * rad), 0, Math.cos((a - hw) * rad)], nr = [Math.sin((a + hw) * rad), 0, Math.cos((a + hw) * rad)];
       // гладкое затенение: градиент между нормалями левого и правого рёбер грани
-      const bg = o.sideBg ? o.sideBg(shade('#ffffff', [nx, 0, nz])) : (o.tex ? o.tex + ',' : '') + `linear-gradient(90deg,${shade(side, nl, gl)},${shade(side, [nx, 0, nz], gl)} 50%,${shade(side, nr, gl)})`;
+      const bg = o.sideBg ? o.sideBg(shade('#ffffff', [nx, 0, nz])) : (o.tex ? o.tex + ',' : '') + `linear-gradient(90deg,${sc(nl)},${sc([nx, 0, nz])} 50%,${sc(nr)})`;
       const f = face(g, ch, h, `rotateY(${a}deg) translate3d(0,${-h / 2}px,${ap}px)`, bg);
       if (big && !o.sideBg) f.style.background = 'linear-gradient(180deg,rgba(255,255,255,.22) 0,rgba(255,255,255,0) 7px,rgba(0,0,0,0) calc(100% - 9px),rgba(0,0,0,.22) 100%),' + bg;
     }
@@ -70,7 +96,7 @@
         if (o.top === false) face(g, ch, W, `rotateY(${a}deg) translate3d(0,${-h}px,${am}px) rotateX(90deg)`, shade(o.rim || o.side || '#888', NT));
         face(g, ch, W, `rotateY(${a}deg) translate3d(0,0,${am}px) rotateX(-90deg)`, shade(o.rim || o.side || '#888', [0, -1, 0])); }
     }
-    if (o.top !== false) { const t = face(g, 2 * r, 2 * r, `translate3d(0,${-h}px,0) rotateX(90deg)`, shade(o.top || side, NT, 0.3), o.topHtml); t.style.borderRadius = '50%'; if (r >= 2.5) { t.style.background = 'radial-gradient(circle at 36% 32%,rgba(255,255,255,.30),rgba(255,255,255,0) 58%),radial-gradient(circle,rgba(0,0,0,0) 70%,rgba(0,0,0,.20) 100%),' + t.style.background; t.style.boxShadow = 'inset 0 0 0 1px rgba(255,255,255,.24)'; } }
+    if (o.top !== false) { const t = face(g, 2 * r, 2 * r, `translate3d(0,${-h}px,0) rotateX(90deg)`, shade(o.top || side, NT, 0.3), o.topHtml); t.style.borderRadius = '50%'; if (met && r >= 8) t.style.background = 'repeating-radial-gradient(circle,rgba(255,255,255,.10) 0 1px,rgba(0,0,0,.05) 1px 3px),conic-gradient(from 20deg,rgba(255,255,255,.34),rgba(0,0,0,.12) 90deg,rgba(255,255,255,.28) 180deg,rgba(0,0,0,.16) 270deg,rgba(255,255,255,.34)),' + t.style.background; if (r >= 2.5) { t.style.background = 'radial-gradient(circle at 36% 32%,rgba(255,255,255,.30),rgba(255,255,255,0) 58%),radial-gradient(circle,rgba(0,0,0,0) 70%,rgba(0,0,0,.20) 100%),' + t.style.background; t.style.boxShadow = 'inset 0 0 0 1px rgba(255,255,255,.24)'; } }
     if (o.alpha) g.style.opacity = o.alpha;
     return g;
   }
@@ -82,7 +108,8 @@
       const a = i * 360 / n, nx = Math.sin(a * rad), nz = Math.cos(a * rad), tf = `rotateY(${a}deg) translate3d(0,${-h / 2}px,${apm}px) rotateX(${tilt}deg)`;
       const hz = h / slant, ny = dr / slant, hw = 180 / n, gl = o.gl === undefined ? 0.9 : o.gl, sd = o.side || '#888';
       const nL = [Math.sin((a - hw) * rad) * hz, ny, Math.cos((a - hw) * rad) * hz], nM = [nx * hz, ny, nz * hz], nR = [Math.sin((a + hw) * rad) * hz, ny, Math.cos((a + hw) * rad) * hz];
-      const f = face(g, ch, slant, tf, o.sideBg ? o.sideBg() : (o.tex ? o.tex + ',' : '') + `linear-gradient(90deg,${shade(sd, nL, gl)},${shade(sd, nM, gl)} 50%,${shade(sd, nR, gl)})`); 
+      const sc = !o.tex && R >= 6 && isMetal(sd) ? (v) => shadeM(sd, v) : (v) => shade(sd, v, gl);
+      const f = face(g, ch, slant, tf, o.sideBg ? o.sideBg() : (o.tex ? o.tex + ',' : '') + `linear-gradient(90deg,${sc(nL)},${sc(nM)} 50%,${sc(nR)})`);
       if (o.open) { const q = face(g, ch, slant, tf + ' rotateY(180deg) translateZ(-1.4px)', (o.innerTex ? o.innerTex + ',' : '') + (o.inner || '#1b1612'));  }
       if (o.open) { const Wc = o.wall || 1.8, chb = 2 * r1 * Math.sin(Math.PI / n) + 0.6, cht = 2 * r2 * Math.sin(Math.PI / n) + 0.6;
         face(g, cht, Wc, `rotateY(${a}deg) translate3d(0,${-h}px,${(r2 - Wc / 2) * Math.cos(Math.PI / n)}px) rotateX(90deg)`, shade(o.side || '#888', NT));
@@ -200,7 +227,7 @@
       const t = p.t; p.el.style.transform = `translate3d(${t.x}px,${-t.y}px,${t.z}px) rotateY(${t.ry}deg) rotateX(${t.rx}deg) rotateZ(${t.rz}deg)${t.s !== 1 ? ' scale3d(' + t.s + ',' + t.s + ',' + t.s + ')' : ''}`;
       if (p.sh) shadow(p); if (p.lb) { p.lb.x = t.x; p.lb.y = t.y + (p.lbH || 40) * t.s; p.lb.z = t.z; applyCam(); }
     };
-    function shadow(p) { const t = p.t, k = 1 / (1 + t.y / 70); p.sh.style.opacity = (0.5 * k).toFixed(2); p.sh.style.transform = `translate3d(${t.x}px,-0.6px,${t.z}px) rotateX(90deg) rotateZ(${-t.ry}deg) scale(${((1 + t.y / 160) * t.s).toFixed(2)})`; }
+    function shadow(p) { const t = p.t, k = 1 / (1 + t.y / 70); p.sh.style.opacity = (0.75 * k).toFixed(2); p.sh.style.transform = `translate3d(${t.x}px,-0.6px,${t.z}px) rotateX(90deg) rotateZ(${-t.ry}deg) scale(${((1 + t.y / 160) * t.s).toFixed(2)})`; }
     function tw(p, to, ms, fn) {
       S.tweens.forEach((T) => { if (T.p === p) { S.tweens.delete(T); T.res(); } });
       return new Promise((res) => { S.tweens.add({ p, from: Object.assign({}, p.t), to, ms: Math.max(1, ms), t0: performance.now(), fn: fn || ease, res }); });
@@ -305,7 +332,7 @@
     function piece(id, el, t, o) {
       o = o || {}; const p = { id, el, t: Object.assign({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1 }, t) };
       el.dataset.w3 = id; world.appendChild(el);
-      if (o.shadow) { const sh = node('w3sh'); sh.style.width = o.shadow[0] + 'px'; sh.style.height = o.shadow[1] + 'px'; sh.style.margin = (-o.shadow[1] / 2) + 'px 0 0 ' + (-o.shadow[0] / 2) + 'px'; world.insertBefore(sh, world.firstChild); p.sh = sh; }
+      if (o.shadow) { const sh = node('w3sh'); const sw = o.shadow[0] * 0.88, sd = o.shadow[1] * 0.88; sh.style.width = sw + 'px'; sh.style.height = sd + 'px'; sh.style.margin = (-sd / 2) + 'px 0 0 ' + (-sw / 2) + 'px'; world.insertBefore(sh, world.firstChild); p.sh = sh; }
       if (o.label !== undefined) { const l = node('w3-lb'); l.innerHTML = o.label; cam.appendChild(l); p.lb = { el: l, x: 0, y: 0, z: 0 }; labels.push(p.lb); p.lbH = o.lbH || 40; p.labelEl = l; }
       S.P[id] = p; setT(p); return p;
     }
@@ -328,9 +355,9 @@
     function buildStatic(bp) {
       world.innerHTML = ''; cam.querySelectorAll('.w3-lb').forEach((e) => e.remove()); labels.length = 0; S.P = {}; S.links = []; S.tweens.clear();
       const tw_ = Math.max(1500, S.bnd.w + 560), td = Math.max(1000, S.bnd.d + 460); S.tbl = { w: tw_, d: td };
-      const table = box(tw_, 14, td, { side: '#4a2c19', top: '#8a5a33', topBg: 'repeating-linear-gradient(90deg,rgba(20,8,0,.55) 0 2px,rgba(0,0,0,0) 2px 150px),repeating-linear-gradient(90deg,rgba(70,36,12,.16) 0 1px,rgba(0,0,0,0) 1px 6px,rgba(255,226,180,.07) 6px 7px,rgba(0,0,0,0) 7px 17px),repeating-linear-gradient(0deg,rgba(0,0,0,.05) 0 2px,rgba(255,255,255,.04) 2px 5px),linear-gradient(100deg,#a8764a,#86582f 40%,#9a6a3e 70%,#6e4526)', gloss: 0.6 });
+      const table = box(tw_, 14, td, { side: '#4a2c19', top: '#8a5a33', topBg: 'repeating-linear-gradient(90deg,rgba(20,8,0,.55) 0 2px,rgba(0,0,0,0) 2px 150px),repeating-linear-gradient(90deg,rgba(70,36,12,.16) 0 1px,rgba(0,0,0,0) 1px 6px,rgba(255,226,180,.07) 6px 7px,rgba(0,0,0,0) 7px 17px),repeating-linear-gradient(0deg,rgba(0,0,0,.05) 0 2px,rgba(255,255,255,.04) 2px 5px),linear-gradient(100deg,#a8764a,#86582f 40%,#9a6a3e 70%,#6e4526)', gloss: 0.6, r: 0 });
       world.appendChild(at(table, 0, -15.6, 0));
-      const mat = box(S.bnd.w + 120, 1.6, S.bnd.d + 120, { side: '#0f3f7a', top: '#1f6ac0', topBg: 'linear-gradient(rgba(255,255,255,.34) 1.5px,transparent 1.5px) 0 0/70px 70px,linear-gradient(90deg,rgba(255,255,255,.34) 1.5px,transparent 1.5px) 0 0/70px 70px,linear-gradient(rgba(255,255,255,.13) 1px,transparent 1px) 0 0/14px 14px,linear-gradient(90deg,rgba(255,255,255,.13) 1px,transparent 1px) 0 0/14px 14px,radial-gradient(ellipse at 50% 45%,rgba(255,255,255,.14),rgba(255,255,255,0) 65%),linear-gradient(135deg,#2674cc,#143f82)', gloss: 0.8 });
+      const mat = box(S.bnd.w + 120, 1.6, S.bnd.d + 120, { side: '#0f3f7a', top: '#1f6ac0', topBg: 'linear-gradient(rgba(255,255,255,.34) 1.5px,transparent 1.5px) 0 0/70px 70px,linear-gradient(90deg,rgba(255,255,255,.34) 1.5px,transparent 1.5px) 0 0/70px 70px,linear-gradient(rgba(255,255,255,.13) 1px,transparent 1px) 0 0/14px 14px,linear-gradient(90deg,rgba(255,255,255,.13) 1px,transparent 1px) 0 0/14px 14px,radial-gradient(ellipse at 50% 45%,rgba(255,255,255,.14),rgba(255,255,255,0) 65%),linear-gradient(135deg,#2674cc,#143f82)', gloss: 0.8, r: 26 });
       world.appendChild(at(mat, 0, -1.6, 0));
       const zone = face(world, bp.zone[0] + 40, bp.zone[1] + 40, 'translate3d(0,-0.9px,0) rotateX(90deg)', 'transparent'); zone.classList.add('w3zone'); S.zone = zone;
       const tx = bp.zone[0] / 2 + 130; S.tray = [tx, -bp.zone[1] / 4]; S.mug = [tx, bp.zone[1] / 4 + 40];
@@ -341,7 +368,7 @@
       piece('driver', dr, { x: S.mug[0], y: 36, z: S.mug[1] }, { shadow: [22, 22] }); S.P.driver.rest = { x: S.mug[0], y: 36, z: S.mug[1] };
       buildProps(bp);
     }
-    const ctxKit = { box, cyl, hcyl, cone, disc, dome, lay, at, face, node, shade, comp, NT, NF, NB, NR, NL, esc, LEDC, S: null };
+    const ctxKit = { arcWall, box, cyl, hcyl, cone, disc, dome, lay, at, face, node, shade, comp, NT, NF, NB, NR, NL, esc, LEDC, S: null };
     function buildDevice(d) {
       const { bp, list } = resolve(d); S.bp = bp; S.order = list; S.dis = layoutParts(list, bp);
       buildStatic(bp);
@@ -349,7 +376,7 @@
       const ctx = Object.assign({}, ctxKit, { fx: S.fx, ext: (face_) => { S.ext = face_; }, dev: d, comps: (type) => { const o = []; d.boards.forEach((b) => b.comps.forEach((c) => { if (c.type === type) o.push(c); })); return o; } });
       list.forEach((q) => {
         if (q.kind === 'board') {
-          const k = q.k, g = node('w3o'), slab = box(BW, BT, BD, { side: '#1c6a3c', top: '#14673a', bottom: '#082a18', gloss: 0.5 }), tf = slab.querySelector('.w3f'); tf.classList.add('w3tex'); g.appendChild(slab);
+          const k = q.k, g = node('w3o'), slab = box(BW, BT, BD, { side: '#1c6a3c', top: '#14673a', bottom: '#082a18', gloss: 0.5, r: 5 }), tf = slab.querySelector('.w3f'); tf.classList.add('w3tex'); g.appendChild(slab);
           [[-100, -42], [100, -42], [-100, 42], [100, 42]].forEach(([hx, hz]) => { const hf = face(g, 11, 11, `translate3d(${hx}px,${-BT - 0.25}px,${hz}px) rotateX(90deg)`, 'radial-gradient(circle,#0c0a08 0 30%,#f0d27a 34% 52%,#b8902c 56% 66%,transparent 70%)'); hf.style.borderRadius = '50%'; hf.style.pointerEvents = 'none'; });
           const cg = node('w3o'); cg.style.transform = `translate3d(0,${-BT}px,0)`; g.appendChild(cg);
           const p = piece(q.id, g, { x: q.asm[0], y: q.asm[1], z: q.asm[2], ry: q.asm[3], s: q.bs }, { shadow: [BW + 10, BD + 10], label: '', lbH: 34 }); p.tex = tf; p.cg = cg; p.kind = 'board'; p.k = k; p.q = q;
@@ -658,5 +685,5 @@
     return out;
   }
   const clipText = (t) => String(t).replace(/Все винты/g, 'Все защёлки').replace(/Винты платы/g, 'Защёлки платы').replace(/Вкрутить все/g, 'Защёлкнуть все').replace(/выкрути винты платы/g, 'отщёлкни защёлки платы').replace(/вкрути винты платы/g, 'защёлкни защёлки платы').replace(/выкрути их отвёрткой/g, 'отщёлкни их отвёрткой').replace(/Вкрути винты отвёрткой/g, 'Защёлкни защёлки отвёрткой').replace(/вкрути винты/g, 'защёлкни защёлки').replace(/закрути винты/g, 'защёлкни защёлки').replace(/Винтов платы/g, 'Защёлок платы').replace(/на винтах/g, 'на защёлках').replace(/винты/g, 'защёлки').replace(/Винты/g, 'Защёлки').replace(/винтов/g, 'защёлок');
-  root.Workshop3D = { clipText, create, last: null, kit: { box, cyl, hcyl, cone, disc, dome, lay, at, face, node, shade, comp, NT, NF, NB, NR, NL, esc, LEDC, BW, BD } };
+  root.Workshop3D = { clipText, create, last: null, kit: { arcWall, box, cyl, hcyl, cone, disc, dome, lay, at, face, node, shade, comp, NT, NF, NB, NR, NL, esc, LEDC, BW, BD } };
 })(window);

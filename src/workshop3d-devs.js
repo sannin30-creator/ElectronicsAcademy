@@ -7,38 +7,41 @@
  */
 (function (root) {
   'use strict';
-  const K = root.Workshop3D.kit, { box, cyl, hcyl, cone, disc, dome, at, face, node } = K;
+  const K = root.Workshop3D.kit, { arcWall, box, cyl, hcyl, cone, disc, dome, at, face, node } = K;
+  const GLASS = 'linear-gradient(112deg,rgba(255,255,255,0) 18%,rgba(255,255,255,.17) 19%,rgba(255,255,255,.07) 34%,rgba(255,255,255,0) 35%,rgba(255,255,255,0) 41%,rgba(255,255,255,.09) 42%,rgba(255,255,255,0) 47%),';
+  const WEAVE = (c) => `repeating-linear-gradient(0deg,rgba(255,255,255,.09) 0 1px,rgba(0,0,0,.28) 1px 2px,rgba(0,0,0,0) 2px 4px),repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 1px,rgba(0,0,0,.24) 1px 2px,rgba(0,0,0,0) 2px 4px),${c}`;
   const G = () => node('w3o');
   const add = (g, c, x, y, z, ry, rz) => { g.appendChild(at(c, x || 0, y || 0, z || 0, ry, rz)); return g; };
   // вертикальный предмет длиной len кладём вдоль x, ось на высоте y
   const hl = (g, len, y) => { const w = node('w3o'); g.style.transform = `translate3d(0,${-y}px,0) rotateZ(90deg) translate3d(0,${len / 2}px,0)`; w.appendChild(g); return w; };
   // вращающаяся обёртка: axis 'y' (вокруг вертикали) или 'x' (вокруг оси x)
   function spin(ctx, content, axis) { const w = G(), s = node('w3o w3r' + (axis || 'y')); s.appendChild(content); w.appendChild(s); ctx.fx.spin.push(s); return w; }
-  function glowFace(ctx, w, h, tf, bg, kind) { const g = G(), f = face(g, w, h, tf, bg); f.style.pointerEvents = 'none'; f.style.opacity = 0; ctx.fx.glow.push({ el: f, kind: kind || 'led' }); return g; }
+  function glowFace(ctx, w, h, tf, bg, kind) { const g = G(), f = face(g, w, h, tf, (kind === 'screen' ? GLASS : '') + bg); f.style.pointerEvents = 'none'; f.style.opacity = 0; ctx.fx.glow.push({ el: f, kind: kind || 'led' }); return g; }
   const radial = (c) => `radial-gradient(circle,${c} 0%,${c}88 38%,transparent 70%)`;
 
   // ---------- общие детали ----------
   function tray(w, d, h, col, wall) {
-    wall = wall || 8; const g = G(), s = { side: col, top: col };
-    add(g, box(w, 6, d, { side: col, top: '#3a322b' }));
-    add(g, box(w, h, wall, s), 0, 0, d / 2 - wall / 2); add(g, box(w, h, wall, s), 0, 0, -d / 2 + wall / 2);
-    add(g, box(wall, h, d - 2 * wall, s), -w / 2 + wall / 2, 0, 0); add(g, box(wall, h, d - 2 * wall, s), w / 2 - wall / 2, 0, 0);
+    wall = wall || 8; const g = G(), R = Math.min(14, w / 4, d / 4), s = { side: col, top: col, r: 0 };
+    add(g, box(w, 6, d, { side: col, top: '#3a322b', r: R }));
+    add(g, box(w - 2 * R, h, wall, s), 0, 0, d / 2 - wall / 2); add(g, box(w - 2 * R, h, wall, s), 0, 0, -d / 2 + wall / 2);
+    add(g, box(wall, h, d - 2 * R, s), -w / 2 + wall / 2, 0, 0); add(g, box(wall, h, d - 2 * R, s), w / 2 - wall / 2, 0, 0);
+    [[w / 2 - R, d / 2 - R, 0], [w / 2 - R, -d / 2 + R, 90], [-w / 2 + R, -d / 2 + R, 180], [-w / 2 + R, d / 2 - R, 270]].forEach(([x, z, a0]) => g.appendChild(arcWall(x, z, R, wall, h, col, a0)));
     return g;
   }
   function frame(w, d, h, col, win, top) { // рамка с окном (безель, крышка с окном)
-    const g = G(), s = { side: col, top: top || col }, a = (d - win[1]) / 2, b = (w - win[0]) / 2;
-    add(g, box(w, h, a, s), 0, 0, d / 2 - a / 2); add(g, box(w, h, a, s), 0, 0, -d / 2 + a / 2);
+    const g = G(), s = { side: col, top: top || col, r: 0 }, a = (d - win[1]) / 2, b = (w - win[0]) / 2;
+    add(g, box(w, h, a, Object.assign({ rc: [14, 14, 0, 0] }, s)), 0, 0, d / 2 - a / 2); add(g, box(w, h, a, Object.assign({ rc: [0, 0, 14, 14] }, s)), 0, 0, -d / 2 + a / 2);
     add(g, box(b, h, win[1], s), -w / 2 + b / 2, 0, 0); add(g, box(b, h, win[1], s), w / 2 - b / 2, 0, 0);
     return g;
   }
   const plate = (w, d, h, col, top) => box(w, h, d, { side: col, top: top || col });
   function pad(w, d, h, col, ctx, note) { const g = plate(w, d, h, col); return g; }
   function knob(r, h, col, mark) { const g = cyl(r, h, 12, { side: col, top: col }); if (mark !== false) add(g, box(1.6, 1, r * 0.8, { side: '#eee', top: '#eee' }), 0, h, -r * 0.4); return g; }
-  function speakerUnit(r, col) { const g = G(); add(g, cyl(r, 5, 18, { side: '#1b1b1f', top: '#26262c' })); add(g, cone(r * 0.92, r * 0.34, r * 0.34, 16, { side: col || '#2c2c33', open: true, inner: '#14141a' }), 0, 4, 0); add(g, dome(r * 0.32, r * 0.2, 12, { side: '#3a3a44' }), 0, r * 0.34 + 4, 0); return g; }
+  function speakerUnit(r, col) { const g = G(); add(g, cyl(r, 5, 18, { side: '#1b1b1f', top: '#26262c' })); add(g, cone(r * 0.92, r * 0.34, r * 0.34, 16, { side: col || '#2c2c33', open: true, inner: '#14141a' }), 0, 4, 0); add(g, dome(r * 0.32, r * 0.2, 12, { side: '#3a3a44' }), 0, r * 0.34 + 4, 0); const q = face(g, 2 * r, 2 * r, `translate3d(0,${-(r * 0.34 + 4.4)}px,0) rotateX(90deg)`, 'radial-gradient(circle closest-side,rgba(0,0,0,0) 80%,#0e0e11 81%,#4a4a54 88%,#1b1b20 95%,#8a8f9a 97%,#3a3d44 100%)'); q.style.borderRadius = '50%'; q.style.pointerEvents = 'none'; return g; }
   function grille(r, h, col) { const g = G(); add(g, cyl(r, h, 18, { side: col || '#9aa0aa', top: false, open: true, inner: '#6a6f78', alpha: 0 })); for (let i = 0; i < 6; i++) add(g, box(r * 1.9, 1.2, 2, { side: '#c8ccd4', top: '#d8dce4' }), 0, h, 0, i * 30); return g; }
   function blades(r, n, col) { const g = G(); for (let i = 0; i < n; i++) add(g, box(r, 2, r * 0.36, { side: col, top: col }), r / 2 + 6, 0, 0, i * (360 / n)); add(g, cyl(8, 6, 10, { side: '#444', top: '#555' }), 0, -2, 0); return g; }
   function battery(len, r, col) { return hcyl(r, len, 10, { side: col || '#c8a000', top: '#d0d4dc' }); }
-  function lcd(w, d, ctx, live) { const g = G(); add(g, box(w, 4, d, { side: '#1c1f18', top: '#9fb48a', topBg: 'linear-gradient(135deg,#a8bd92,#7f9470)' })); const gl = glowFace(ctx, w - 8, d - 8, `translate3d(0,${-4.6}px,0) rotateX(90deg)`, radial('#d4f0b8'), 'screen'); g.appendChild(gl); return g; }
+  function lcd(w, d, ctx, live) { const g = G(); add(g, box(w, 4, d, { side: '#1c1f18', top: '#9fb48a', topBg: GLASS + 'linear-gradient(135deg,#a8bd92,#7f9470)' })); const gl = glowFace(ctx, w - 8, d - 8, `translate3d(0,${-4.6}px,0) rotateX(90deg)`, radial('#d4f0b8'), 'screen'); g.appendChild(gl); return g; }
   function jug(r, h, col, alpha, liquid) {
     const g = G(); add(g, cyl(r, 5, 18, { side: col, top: col }));
     add(g, cyl(r, h, 18, { side: col, top: false, open: true, inner: '#cfd8df', alpha: 0, sideBg: alpha ? () => `rgba(190,215,230,${alpha})` : null })); if (liquid) add(g, cyl(r - 2, h * 0.5, 16, { side: liquid, top: liquid, liquid: true }), 0, 5, 0); return g;
@@ -126,8 +129,8 @@
   // ---------- ещё помощники ----------
   const round = (r, h, col, wall) => { const g = G(); add(g, cyl(r, 5, 22, { side: col, top: '#3a322b' })); add(g, cyl(r, h, 22, { side: col, top: false, open: true, inner: '#1a1612', alpha: 0 })); return g; };
   const roundLid = (r, h, col) => cyl(r, h, 22, { side: col, top: col });
-  function holes(w, d, h, col, ws, hd) { // крышка с окнами одной глубины hd по центру
-    const g = G(), s = { side: col, top: col }, a = (d - hd) / 2; add(g, box(w, h, a, s), 0, 0, d / 2 - a / 2); add(g, box(w, h, a, s), 0, 0, -d / 2 + a / 2);
+  function holes(w, d, h, col, ws, hd, topBg) { // крышка с окнами одной глубины hd по центру
+    const g = G(), s = { side: col, top: col, r: 0, topBg }, a = (d - hd) / 2; add(g, box(w, h, a, Object.assign({ rc: [14, 14, 0, 0] }, s)), 0, 0, d / 2 - a / 2); add(g, box(w, h, a, Object.assign({ rc: [0, 0, 14, 14] }, s)), 0, 0, -d / 2 + a / 2);
     let x = -w / 2; ws.slice().sort((p, q) => p[0] - q[0]).forEach(([cx, hw]) => { const x1 = cx - hw; if (x1 > x) add(g, box(x1 - x, h, hd, s), (x + x1) / 2, 0, 0); x = cx + hw; }); if (x < w / 2) add(g, box(w / 2 - x, h, hd, s), (x + w / 2) / 2, 0, 0); return g;
   }
   const slits = (g, x0, x1, z0, z1, n, y) => { for (let i = 0; i < n; i++) add(g, box(x1 - x0, 0.6, 2.4, { side: '#0c0a08', top: '#0c0a08' }), (x0 + x1) / 2, y, z0 + (z1 - z0) * i / Math.max(1, n - 1)); };
@@ -227,7 +230,7 @@
       P('bot', 'Задняя часть (металлическое шасси)', '▭', [320, 200], [0, 0, 0], () => tray(320, 200, 44, '#8f95a0'), { base: true }),
       { board: 0 },
       SP('spk', 'Динамик', 28, [100, 6, 50]),
-      P('panel', 'Экран (матрица)', '🖥', [290, 176], [0, 38, 0], (ctx) => { const g = G(); add(g, box(290, 6, 170, { side: '#101014', top: '#0a0a0e', topBg: 'linear-gradient(135deg,#1a2230,#0a0c12)' })); g.appendChild(at(glowFace(ctx, 280, 160, 'translate3d(0,-6.5px,0) rotateX(90deg)', 'linear-gradient(135deg,#8fd0ff,#3a6aa8 55%,#a8e0b0)', 'screen'), 0, 0, 0)); return g; }),
+      P('panel', 'Экран (матрица)', '🖥', [290, 176], [0, 38, 0], (ctx) => { const g = G(); add(g, box(290, 6, 170, { side: '#101014', top: '#0a0a0e', topBg: GLASS + 'linear-gradient(135deg,#1a2230,#0a0c12)' })); g.appendChild(at(glowFace(ctx, 280, 160, 'translate3d(0,-6.5px,0) rotateX(90deg)', 'linear-gradient(135deg,#8fd0ff,#3a6aa8 55%,#a8e0b0)', 'screen'), 0, 0, 0)); return g; }),
       P('top', 'Рамка экрана', '▢', [320, 200], [0, 44, 0], () => frame(320, 200, 22, '#16161a', [276, 158]), { cover: true }),
       P('stand', 'Подставка', '⊥', [130, 50], [0, 0, 125], () => { const g = G(); add(g, box(130, 4, 50, { side: '#2a2a30', top: '#3a3a42' })); add(g, box(24, 30, 14, { side: '#2a2a30' }), 0, 4, -14); return g; })
     ]
@@ -426,7 +429,7 @@
       P('tw', 'Высокочастотный динамик', '🔊', [56, 56], [110, 6, 40], () => { const g = G(); add(g, box(56, 4, 56, { side: '#24242a', top: '#2c2c34' })); add(g, speakerUnit(22), 0, 4, 0); [[-24, -24], [24, -24], [-24, 24], [24, 24]].forEach(([x, z]) => headAt(g, x, 4, z, 3)); return g; }),
       P('rad', 'Пассивный излучатель', '⬭', [110, 60], [-105, 6, -60], () => { const g = G(); add(g, box(110, 6, 60, { side: '#2a2a30', top: '#33333a' })); add(g, box(94, 4, 44, { side: '#16161a', top: '#202026' }), 0, 6, 0); return g; }),
       P('li', 'Li-Ion аккумулятор', '🔋', [90, 40], [105, 6, 85], () => { const g = G(); add(g, box(86, 4, 36, { side: '#2a2a30', top: '#2a2a30' })); add(g, box(80, 14, 30, { side: '#3a5a9a', top: '#4a6ab0' }), 0, 4, 0); return g; }),
-      P('sleeve', 'Тканевая панель', '▭', [340, 230], [0, 60, 0], () => { const g = holes(340, 230, 10, '#2a2a30', [[-100, 60], [100, 32]], 124); return g; }, { cover: true }),
+      P('sleeve', 'Тканевая панель', '▭', [340, 230], [0, 60, 0], () => { const g = holes(340, 230, 10, '#2a2a30', [[-100, 60], [100, 32]], 124, WEAVE('#3a3a44')); return g; }, { cover: true }),
       P('ring', 'Светящееся кольцо', '◯', [150, 150], [100, 70, 0], (ctx) => { const g = cyl(30, 2, 20, { side: '#5a3a8a', top: false, open: true, inner: '#333', alpha: 0 }); g.appendChild(at(glowFace(ctx, 90, 90, 'translate3d(0,-3px,0) rotateX(90deg)', radial('#9a6aff'), 'led'), 0, 0, 0)); return g; })
     ]
   };
