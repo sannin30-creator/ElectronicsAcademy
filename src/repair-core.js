@@ -629,7 +629,18 @@
     if (level === 2) return 'Подозрительная деталь: ' + r[f.i] + '.';
     return 'Причина: ' + f.desc + '. Замени ' + r[f.i] + ' (ref ' + r[f.i] + ').';
   }
-  const orderStars = (job) => (job.wasted === 0 && job.hints <= 1 ? 3 : job.wasted <= 2 && job.hints <= 3 ? 2 : 1);
+  // Диагностика: деталь проверена прибором или лупой, ПОКА она ещё неисправна, то есть до ремонта.
+  function noteEvidence(job, idx) { if (activeFault(job, idx)) (job.ev || (job.ev = {}))[idx] = true; }
+  // full — причины всех поломок найдены и ни одной лишней замены; partial — найдены не все; none — чинили наугад.
+  // Обрывы проводов и шлейфов не считаются: их и так видно только после осмотра соединения.
+  function diagnosis(job) {
+    const real = job.faults.filter((f) => !f.extra && !f.link), seen = real.filter((f) => job.ev && job.ev[f.i]).length;
+    if (!real.length) return job.wasted ? 'none' : 'full';
+    return seen === real.length && !job.wasted ? 'full' : seen ? 'partial' : 'none';
+  }
+  const diagBonus = (job) => { const d = diagnosis(job), pay = (job.order && job.order.pay) || 0; return d === 'full' ? Math.max(15, Math.round(pay * 0.3)) : d === 'partial' ? Math.round(pay * 0.1) : 0; };
+  const baseStars = (job) => (job.wasted === 0 && job.hints <= 1 ? 3 : job.wasted <= 2 && job.hints <= 3 ? 2 : 1);
+  const orderStars = (job) => Math.min(3, baseStars(job) + (diagnosis(job) === 'full' ? 1 : 0));
   // эталонные напряжения контрольных точек у исправного прибора (для документации)
   function docVoltages(dev) {
     const job = makeJob({ faults: [] }); job.powered = true;
@@ -652,5 +663,5 @@
   };
   const clientOf = (o) => CLIENTS[ORDERS.indexOf(o) % CLIENTS.length];
   const sayOf = (o) => (clientOf(o)[2] === 'f' && SAY_F[o.id]) || o.say;
-  return { DEVICES, ORDERS, CLIENTS, clientOf, sayOf, SAY_F, PRICE, REFP, refs, makeJob, nominal, build, jumper, joint, jointOf, pinOff, unsoldered, isLoose, burstWord, desolderPin, solderPin, removePart, placePart, putBack, overheat, simulate, compOf, measure, runTests, options, replace, resolder, hint, orderStars, docVoltages, activeFault, fixLink, linkFaultOf, specKey, partKey, catalog, specLabel, STARTER, CATS, TYPE_NAME, gndPin };
+  return { noteEvidence, diagnosis, diagBonus, DEVICES, ORDERS, CLIENTS, clientOf, sayOf, SAY_F, PRICE, REFP, refs, makeJob, nominal, build, jumper, joint, jointOf, pinOff, unsoldered, isLoose, burstWord, desolderPin, solderPin, removePart, placePart, putBack, overheat, simulate, compOf, measure, runTests, options, replace, resolder, hint, orderStars, docVoltages, activeFault, fixLink, linkFaultOf, specKey, partKey, catalog, specLabel, STARTER, CATS, TYPE_NAME, gndPin };
 });

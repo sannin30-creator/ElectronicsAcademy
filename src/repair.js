@@ -15,6 +15,8 @@
   const doneCount = () => Object.keys(st.done).length;
   const TIER_NEED = { 1: 0, 2: 2, 3: 5, 4: 9, 5: 14 };
   const RANK = [[0, 'Подмастерье'], [3, 'Мастер по мелочам'], [8, 'Мастер'], [15, 'Мастер-диагност'], [22, 'Электрик-легенда']];
+  // звание общее для всей программы (учёба + ремонт + головоломки)
+  const globalRank = () => { const G = window.Game; if (!G) return ''; const xp = G.xp(); let r = ''; G.RANKS().forEach((x) => { if (xp >= x[0]) r = x[2]; }); return r; };
   const rankName = () => { let r = RANK[0][1]; RANK.forEach((x) => { if (doneCount() >= x[0]) r = x[1]; }); return r; };
 
   let ov = null, body = null;
@@ -44,7 +46,7 @@
   function open() { if (!ov) build(); ov.hidden = false; document.body.classList.add('rp-open'); view = job ? 'bench' : 'orders'; render(); sfx('tick'); }
   function close() { if (!ov) return; ov.hidden = true; document.body.classList.remove('rp-open'); stop(); save(); }
   function head() {
-    $('rpCoins').textContent = money(st.coins); $('rpRank').textContent = '⭐ ' + rankName() + ' · заказов: ' + doneCount() + '/' + R.ORDERS.length;
+    $('rpCoins').textContent = money(st.coins); $('rpRank').textContent = '⭐ ' + (globalRank() || rankName()) + ' · заказов: ' + doneCount() + '/' + R.ORDERS.length;
     $('rpBack').hidden = view !== 'bench'; const sn = stockTotal(); $('rpStockN').textContent = sn ? '(' + sn + ')' : '';
   }
 
@@ -442,6 +444,8 @@
   function pinClick(idx, p) {
     if (tool !== 'meter') { tool = 'meter'; setMsg('Взял мультиметр. Нажми на вывод ещё раз.'); sfx('probe'); return render(); }
     sfx('probe'); job.measured = true;
+    // улика засчитывается, только если измерение реально получено (прибор включён для В, выключен для Ом)
+    if ((mode === 'V') === !!job.powered) R.noteEvidence(job, idx);
     if (mode === 'V') {
       if (!job.powered) { reading = { text: '0,00 В (включи прибор)', beep: false }; setMsg('Прибор выключен — напряжения нет. Включи его.'); sfx('bad'); return render(); }
       if (blackSel) {
@@ -612,12 +616,12 @@
     simNow();
     const lines = t.results.map((r) => (r.ok ? '✅ ' : '❌ ') + r.label);
     if (!t.pass) { sfx('bad'); setMsg('Проверка не пройдена: ' + lines.join(' | ')); const b = ov.querySelector('.rp-devbox'); if (b) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); } return render(); }
-    const stars = R.orderStars(job), cb = 0, earn = Math.max(10, job.order.pay - job.spent - job.wasted * 5 - job.hints * 15 + (stars === 3 ? 20 : 0) + cb);
-    const prev = st.done[job.order.id]; st.coins += earn; st.stats.jobs++; if (!prev || prev.stars < stars) st.done[job.order.id] = { stars };
+    const stars = R.orderStars(job), cb = 0, earn = Math.max(10, job.order.pay - job.spent - job.wasted * 5 - job.hints * 15 + (stars === 3 ? 20 : 0) + cb) + R.diagBonus(job);
+    const prev = st.done[job.order.id], diag = R.diagnosis(job); st.coins += earn; st.stats.jobs++; if (diag === 'full') st.stats.diag = (st.stats.diag || 0) + 1; if (!prev || prev.stars < stars) st.done[job.order.id] = { stars };
     save(); sfx('win'); sfx('coin'); if (window.FX) { FX.confetti(); FX.float('+' + earn + ' 🪙', innerWidth / 2, innerHeight / 3); }
     if (window.Game && Game.refresh) { try { Game.refresh(true); } catch (e) { /* не критично */ } }
     view = 'done'; stop(); head();
-    body.innerHTML = `<div class="rp-win"><div class="rp-bigicon">${dev.icon}</div><h2>Прибор починен!</h2><p class="rp-stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p><p>${R.clientOf(job.order)[2] === 'f' ? 'Клиентка довольна' : 'Клиент доволен'}. Заработано: <b>${money(earn)}</b></p><div class="rp-sub">Гонорар ${money(job.order.pay)} − расходы ${money(job.spent)}${job.wasted ? ' − штраф за лишние замены ' + money(job.wasted * 5) : ''}${job.hints ? ' − подсказки ' + money(job.hints * 15) : ''}${stars === 3 ? ' + премия 🪙 20' : ''}${cb ? ' + за чистую плату 🪙 10' : ''}</div><h3>Что было не так</h3><ul class="rp-why">${job.faults.map((f) => `<li><b>${refOf(f.i)}</b>: ${esc(f.desc)}</li>`).join('')}</ul><button class="btn primary" data-act="orders">К заказам</button></div>`;
+    body.innerHTML = `<div class="rp-win"><div class="rp-bigicon">${dev.icon}</div><h2>Прибор починен!</h2><p class="rp-stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p><p>${R.clientOf(job.order)[2] === 'f' ? 'Клиентка довольна' : 'Клиент доволен'}. Заработано: <b>${money(earn)}</b></p><p class="rp-diag ${diag}">${diag === 'full' ? '🩺 Диагноз по приборам: +' + money(R.diagBonus(job)) + ' и звезда' : diag === 'partial' ? '🩺 Часть причин найдена приборами: +' + money(R.diagBonus(job)) : '🎲 Ремонт без диагностики. Проверь деталь мультиметром или лупой до замены — заплатят больше.'}</p><div class="rp-sub">Гонорар ${money(job.order.pay)} − расходы ${money(job.spent)}${job.wasted ? ' − штраф за лишние замены ' + money(job.wasted * 5) : ''}${job.hints ? ' − подсказки ' + money(job.hints * 15) : ''}${stars === 3 ? ' + премия 🪙 20' : ''}${cb ? ' + за чистую плату 🪙 10' : ''}</div><h3>Что было не так</h3><ul class="rp-why">${job.faults.map((f) => `<li><b>${refOf(f.i)}</b>: ${esc(f.desc)}</li>`).join('')}</ul><button class="btn primary" data-act="orders">К заказам</button></div>`;
   }
   function onClick(e) {
     const t = e.target.closest('[data-act]'); if (!t || busy && t.dataset.act !== 'x') return;
@@ -647,7 +651,7 @@
     if (a === 'tool') { tool = t.dataset.t; sfx({ meter: 'probe', loupe: 'loupe', iron: 'iron', tweez: 'tweezers' }[tool]); setMsg({ meter: 'Мультиметр в руке: нажимай на выводы.', loupe: 'Лупа: ищи трещины пайки и окисление (оранжевая рамка — деталь с видимым дефектом).', iron: 'Паяльник нагрет. Прижми жало к выводу и держи, пока припой не расплавится.', tweez: 'Пинцет: нажми на деталь — маркировка. Деталь без пайки можно двигать.' }[tool]); return render(); }
     if (a === 'part') {
       const idx = +t.dataset.i;
-      if (tool === 'loupe') { const f = R.activeFault(job, idx); sfx('loupe'); setMsg(refOf(idx) + ' под лупой: ' + (f && f.clue !== 'none' ? ({ cold: 'тусклая пайка с кольцевой трещиной вокруг вывода.', burnt: 'корпус почернел, обуглен.', oxid: 'контакты в зелёном окисле.', cracked: 'на корпусе трещина.', torn: 'дорожка оторвана, виден голый край фольги.', wire: 'жила провода перетёрта у пайки.', bulged: 'корпус вздулся.' }[f.clue] || 'видимых повреждений нет.') : 'видимых повреждений нет.')); return render(); }
+      if (tool === 'loupe') { const f = R.activeFault(job, idx); sfx('loupe'); if (f && f.clue !== 'none') R.noteEvidence(job, idx); setMsg(refOf(idx) + ' под лупой: ' + (f && f.clue !== 'none' ? ({ cold: 'тусклая пайка с кольцевой трещиной вокруг вывода.', burnt: 'корпус почернел, обуглен.', oxid: 'контакты в зелёном окисле.', cracked: 'на корпусе трещина.', torn: 'дорожка оторвана, виден голый край фольги.', wire: 'жила провода перетёрта у пайки.', bulged: 'корпус вздулся.' }[f.clue] || 'видимых повреждений нет.') : 'видимых повреждений нет.')); return render(); }
       if (tool === 'iron') { setMsg('Жало нужно навести на вывод детали (кружок у ножки) и подержать.'); sfx('tick'); return render(); }
       if (tool === 'tweez' && R.isLoose(job, idx, pinCount(idx))) return;
       if (tool === 'tweez') { sfx('tweezers'); setMsg(refOf(idx) + ': ' + markOf(idx)); return render(); }
@@ -689,6 +693,6 @@
   const _render = render; render = function () { _render(); if (view === 'bench') { afterRender(); startLoop(); } };
 
   const xp = () => ({ now: Object.values(st.done).reduce((a, d) => a + 20 + 10 * (d.stars || 0), 0), max: R.ORDERS.length * 50 });
-  window.Repair = { grab: (el) => !!(job && (tool === 'iron' ? el.closest('[data-act="pin"]') : tool === 'tweez' ? el.closest('.rp-part[data-loose="1"]') : null)), open, close, state: () => st, orders: () => R.ORDERS.length, xp, count: doneCount };
+  window.Repair = { addCoins: (n) => { st.coins += n; save(); }, grab: (el) => !!(job && (tool === 'iron' ? el.closest('[data-act="pin"]') : tool === 'tweez' ? el.closest('.rp-part[data-loose="1"]') : null)), open, close, state: () => st, orders: () => R.ORDERS.length, xp, count: doneCount };
   const btn = $('repairBtn'); if (btn) btn.onclick = open;
 })();

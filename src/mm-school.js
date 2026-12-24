@@ -200,7 +200,7 @@
     finish();
   }
   function finish() {
-    st.done[L.id] = true; save(); sfx('win'); if (window.FX) window.FX.confetti();
+    st.done[L.id] = true; save(); if (window.Game && window.Game.refresh) window.Game.refresh(true); sfx('win'); if (window.FX) window.FX.confetti();
     const nx = nextOf(L.id), card = $('mmCard'); renderNav();
     const quizN = L.steps.filter((s) => s.t === 'quiz').length;
     card.innerHTML = `<div class="mm-win"><div class="mm-big">🎉</div><h2>Урок пройден!</h2><p><b>${esc(L.title)}</b></p>${L.summary ? `<div class="mm-sum"><b>Запомни:</b> ${L.summary}</div>` : ''}<div class="mm-foot">${nx ? `<button class="btn primary" data-mm="lesson" data-id="${nx.id}">Следующий урок ▶</button>` : '<button class="btn primary" data-mm="x">Завершить 🎓</button>'}<button class="btn inline" data-mm="again">↺ Повторить</button></div></div>`;

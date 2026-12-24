@@ -5,12 +5,13 @@
 (function (root) {
   'use strict';
   const PREFIX = 'ea_';
-  const NAMES = { ea_progress_v1: 'Уроки', ea_circuit_v3: 'Схема на столе', ea_camp_v1: 'Путь и достижения', ea_repair_v1: 'Мастерская', ea_guide_v1: 'Путеводитель', ea_quiz_v1: 'Тесты', ea_tours_v1: 'Подсказки-туры', ea_sound: 'Звук', ea_view: 'Вид', ea_friendly: 'Режим «Задачи»' };
+  const NAMES = { 'sobery-skhemu-v1': 'Собери схему 3D', ea_progress_v1: 'Уроки', ea_circuit_v3: 'Схема на столе', ea_camp_v1: 'Путь и достижения', ea_repair_v1: 'Мастерская', ea_guide_v1: 'Путеводитель', ea_quiz_v1: 'Тесты', ea_tours_v1: 'Подсказки-туры', ea_sound: 'Звук', ea_view: 'Вид', ea_friendly: 'Режим «Задачи»' };
+  const mine = (k) => k.startsWith(PREFIX) || k === 'sobery-skhemu-v1';
   const ls = () => { try { return root.localStorage; } catch (e) { return null; } };
 
   function collect() {
     const s = ls(), data = {};
-    if (s) for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k && k.startsWith(PREFIX)) data[k] = s.getItem(k); }
+    if (s) for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k && mine(k)) data[k] = s.getItem(k); }
     return { app: 'electronics-academy', v: 1, at: new Date().toISOString(), data };
   }
   const toJSON = () => JSON.stringify(collect());
@@ -18,7 +19,7 @@
     let o; try { o = JSON.parse(text); } catch (e) { throw new Error('Это не файл сохранения (не читается).'); }
     if (!o || o.app !== 'electronics-academy' || !o.data || typeof o.data !== 'object') throw new Error('Это не сохранение «Электроника Academy».');
     const s = ls(); if (!s) throw new Error('Хранилище недоступно.');
-    Object.keys(o.data).forEach((k) => { if (k.startsWith(PREFIX) && typeof o.data[k] === 'string') s.setItem(k, o.data[k]); });
+    Object.keys(o.data).forEach((k) => { if (mine(k) && typeof o.data[k] === 'string') s.setItem(k, o.data[k]); });
     return Object.keys(o.data).length;
   }
   // код сохранения (для телефона, где файлы неудобны): base64 от JSON
@@ -34,7 +35,7 @@
   }
   if (root.Storage && root.eaSave) {
     const orig = root.Storage.prototype.setItem;
-    root.Storage.prototype.setItem = function (k, v) { orig.call(this, k, v); if (String(k).startsWith(PREFIX)) mirror(); };
+    root.Storage.prototype.setItem = function (k, v) { orig.call(this, k, v); if (mine(String(k))) mirror(); };
     root.addEventListener('beforeunload', () => { try { root.eaSave.write(toJSON()); } catch (e) { /* не критично */ } });
     setTimeout(mirror, 3000);
   }

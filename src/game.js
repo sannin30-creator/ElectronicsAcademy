@@ -11,7 +11,7 @@
   const KIND = { L: 'Урок', P: 'Головоломка', K: 'Знакомство', D: 'Диагностика', C: 'Расчёты', Q: 'Тест', X: 'Экзамен' };
 
   let gs = { k: {}, sk: {}, ch: {}, free: false, seen: null };
-  try { const g = JSON.parse(localStorage.getItem(GK)); if (g && typeof g === 'object') gs = { k: g.k || {}, sk: g.sk || {}, ch: g.ch || {}, free: !!g.free, seen: g.seen || null }; } catch (e) { /* первый запуск */ }
+  try { const g = JSON.parse(localStorage.getItem(GK)); if (g && typeof g === 'object') gs = { k: g.k || {}, sk: g.sk || {}, ch: g.ch || {}, free: !!g.free, seen: g.seen || null, paid: g.paid }; } catch (e) { /* первый запуск */ }
   const saveG = () => { try { localStorage.setItem(GK, JSON.stringify(gs)); } catch (e) { /* не критично */ } };
   const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v && typeof v === 'object' ? v : d; } catch (e) { return d; } };
   const doneL = () => (lsGet('ea_progress_v1', {}).done) || {};
@@ -90,7 +90,8 @@
     return out;
   }
   // дополнительные источники опыта: путеводитель и мастерская
-  const extra = () => { const o = { now: 0, max: 0 }; ['Guide', 'Repair'].forEach((n) => { try { const x = window[n] && window[n].xp && window[n].xp(); if (x) { o.now += x.now; o.max += x.max; } } catch (e) { /* не критично */ } }); return o; };
+  const own = { Meter: () => window.Progress.meterXP(window.Progress.get, window.MMSchool && window.MMSchool.lessons()), Puzzle: () => window.Progress.puzzleXP(window.Progress.get) };
+  const extra = () => { const o = { now: 0, max: 0 }; ['Guide', 'Repair', 'Meter', 'Puzzle'].forEach((n) => { try { const x = own[n] ? own[n]() : window[n] && window[n].xp && window[n].xp(); if (x) { o.now += x.now; o.max += x.max; } } catch (e) { /* не критично */ } }); return o; };
   const maxXP = () => allSteps().reduce((a, s) => a + info(s).xp, 0) + extra().max;
   const RANKS = () => { const m = maxXP(); return FRACT.map((r) => [Math.round(r[0] * m), r[1], r[2]]); };
   function xpNow() { return allSteps().reduce((a, s) => a + earnedXP(s), 0) + extra().now; }
@@ -106,6 +107,7 @@
       p4: steps.filter((s) => s[0] === 'P' && info(s).stars === 4 && isDone(s)).length,
       perfectQ: Object.values(q.topics).some((r) => r && r.pct === 100), topics: QZ.TOPICS.filter((t) => q.topics[t.id] && q.topics[t.id].passed).length, topicsT: QZ.TOPICS.length,
       guide: !!(window.Guide && Guide.state().finished), repairs: window.Repair ? Repair.count() : 0,
+      diag: (lsGet('ea_repair_v1', {}).stats || {}).diag || 0, meter: window.MMSchool ? MMSchool.doneCount() : 0, meterT: window.MMSchool ? MMSchool.lessons() : 99, builds: Object.values(lsGet('sobery-skhemu-v1', {}).done || {}).filter(Boolean).length,
       exam: !!(q.exam && q.exam.passed), acts: st.filter((a) => a.complete).length, actsT: st.length, done };
   }
   const ACH = [
@@ -124,6 +126,9 @@
     ['act4', '🚩', 'В пути', 'Пройди четыре акта', (c) => c.acts >= 4],
     ['guide', '🧭', 'Выпускник путеводителя', 'Пройди путеводитель до диплома', (c) => c.guide],
     ['fixer', '🔧', 'Мастер на все руки', 'Почини 5 приборов в мастерской', (c) => c.repairs >= 5],
+    ['diagpro', '🔬', 'Ставит диагноз', 'Пять раз найди причину приборами до замены', (c) => c.diag >= 5],
+    ['meter', '🎛️', 'Хозяин мультиметра', 'Пройди всю школу мультиметра', (c) => c.meter >= c.meterT],
+    ['builder', '🧱', 'Сборщик', 'Собери 10 схем на 3D-плате', (c) => c.builds >= 10],
     ['all', '🏁', 'Финиш', 'Пройди все акты', (c) => c.acts >= c.actsT],
   ];
   const earned = () => { const c = counters(); return ACH.filter((a) => a[4](c)).map((a) => a[0]); };
@@ -148,7 +153,18 @@
       ach.filter((a) => !gs.seen.ach.includes(a)).forEach((a) => { const d = ACH.find((x) => x[0] === a); lines.push(`${d[1]} Достижение: <b>${esc(d[2])}</b>`); });
       if (lines.length) { const nx = nextNode(); toast(lines, nx ? { label: '▶ Дальше: ' + nx.title, fn: go } : null); }
     }
+    pay(announce);
     gs.seen = { xp, ach }; saveG(); chip();
+  }
+
+  // общий кошелёк: за каждые 5 XP учёбы и головоломок — 1 монета (ремонт платит сам)
+  function pay(announce) {
+    const R = window.Repair; if (!R || !R.addCoins) return;
+    const learned = xpNow() - ((R.xp && R.xp().now) || 0);
+    if (gs.paid === undefined || gs.paid === null) { gs.paid = learned; return; }
+    const coins = Math.floor((learned - gs.paid) / 5); if (coins <= 0) return;
+    gs.paid += coins * 5; R.addCoins(coins);
+    if (announce && window.FX) FX.float('+' + coins + ' 🪙', innerWidth / 2, innerHeight / 3);
   }
 
   // ---------- что дальше ----------
@@ -352,6 +368,8 @@
     step();
   }
 
+  // mm-school и puzzle загружаются позже: считаем их, когда всё готово
+  window.addEventListener('load', () => refresh(false));
   const btn = $('pathBtn'); if (btn) btn.onclick = open;
   const chipEl = $('xpChip'); if (chipEl) chipEl.onclick = open;
   if (!gs.seen) { gs.seen = { xp: xpNow(), ach: earned() }; saveG(); }

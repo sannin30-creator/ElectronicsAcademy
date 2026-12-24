@@ -153,14 +153,5 @@
   // школа мультиметра сообщает о пройденном уроке
   function markMM(id) { let ch = false; CH.forEach((c, i) => c.steps.forEach((x, j) => { if (x.t === 'mm' && x.lesson === id && !isDone(i, j)) { st.done[k(i, j)] = true; ch = true; } })); if (ch) { save(); if (ov && !ov.hidden) render(); } }
   window.Guide = { open, close, onProgress, markMM, state: () => st, total, xp };
-  // самый первый запуск: сразу ведём в путеводитель (он заменяет вводную экскурсию)
-  try {
-    const camp = JSON.parse(localStorage.getItem('ea_camp_v1') || '{}'), progD = JSON.parse(localStorage.getItem('ea_progress_v1') || '{"done":{}}');
-    const fresh = !Object.keys(camp.k || {}).length && !Object.keys(camp.ch || {}).length && !Object.keys(progD.done || {}).length;
-    if (!localStorage.getItem(KEY) && fresh) {
-      if (!localStorage.getItem('ea_tours_v1')) localStorage.setItem('ea_tours_v1', JSON.stringify({ done: {}, offered: true }));
-      setTimeout(() => { if (!window.__noGuideAuto) open(); }, 900);
-    }
-  } catch (e) { /* не критично */ }
   const b = $('guideBtn'); if (b) { b.onclick = () => open(); if (!st.started) b.classList.add('pulse'); }
 })();

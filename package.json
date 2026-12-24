@@ -1,13 +1,13 @@
 {
   "name": "electronics-academy",
-  "version": "3.17.0",
+  "version": "3.18.1",
   "description": "Локальная учебная академия электротехники и электроники",
   "main": "main.js",
   "author": "Electronics Academy",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "test": "node tests/solver.test.js && node tests/sim.test.js && node tests/lessons.test.js && node tests/digital.test.js && node tests/library.test.js && node tests/camp.test.js && node tests/repair.test.js && node tests/guide.test.js && node tests/libextra.test.js && node tests/libstory.test.js && node tests/instruments.test.js && node tests/wires.test.js && node tests/hacks.test.js && node tests/mobile.test.js && node tests/update.test.js && node tests/v33.test.js && node tests/workshop3d.test.js && node tests/mmschool.test.js",
+    "test": "node tests/solver.test.js && node tests/sim.test.js && node tests/lessons.test.js && node tests/digital.test.js && node tests/library.test.js && node tests/camp.test.js && node tests/repair.test.js && node tests/guide.test.js && node tests/libextra.test.js && node tests/libstory.test.js && node tests/instruments.test.js && node tests/wires.test.js && node tests/hacks.test.js && node tests/mobile.test.js && node tests/update.test.js && node tests/v33.test.js && node tests/workshop3d.test.js && node tests/mmschool.test.js && node tests/progress.test.js",
     "dist": "electron-builder --win nsis --x64",
     "dist:safe": "electron-builder --win nsis --x64 -c.win.signAndEditExecutable=false",
     "pack": "electron-builder --win dir --x64 -c.win.signAndEditExecutable=false"

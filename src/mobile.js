@@ -144,6 +144,7 @@
       const grid = () => { const g = el('div', 'm-grid'); b.appendChild(g); return g; };
       const tile = (g, ik, lab, fn) => { const t = el('button', 'm-tile', '<span>' + ico(ik, 26) + '</span><b>' + esc(lab) + '</b>'); t.onclick = () => { closeSheet(); setTimeout(fn, 40); }; g.appendChild(t); };
       sec('Учёба'); let g = grid();
+      tile(g, 'compass', 'Стартовый экран', () => press('homeBtn'));
       tile(g, 'compass', 'Путеводитель', () => press('guideBtn')); tile(g, 'flag', 'Путь', () => press('pathBtn')); tile(g, 'cap', 'Обучение', () => press('tourBtn'));
       sec('Практика'); g = grid();
       tile(g, 'wrench', 'Мастерская', () => press('repairBtn')); tile(g, 'flask', 'Лаборатория', () => press('labBtn')); tile(g, 'gauge', 'Мультиметр', () => press('mmBtn')); tile(g, 'cube', 'Собери схему 3D', () => press('puzzleBtn')); tile(g, 'book', 'Справочник', () => press('libBtn'));

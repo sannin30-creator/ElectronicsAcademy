@@ -310,7 +310,7 @@
   function init() {
     const btn = document.getElementById('tourBtn');
     if (btn) btn.onclick = () => { if (menu && menu.style.display === 'block') closeMenu(); else openMenu(btn); };
-    if (!prog.offered) { prog.offered = true; save(); setTimeout(() => { if (!cur && window.EA) start('start'); }, 800); }
+    if (!prog.offered) { prog.offered = true; save(); }
   }
   window.Tour = { start, stop, TOURS, init };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
